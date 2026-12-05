@@ -1,0 +1,36 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Gradle and cache
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Verify sensitive files are ignored
+        run: |
+          for file in local.properties .gitignore-check.jks .gitignore-check.keystore .env; do
+            if ! git check-ignore --quiet "$file"; then
+              echo "::error::$file must be ignored by .gitignore"
+              exit 1
+            fi
+          done
+
+      - name: Run checks and assemble debug app
+        run: ./gradlew ktlintCheck detekt test assembleDebug
