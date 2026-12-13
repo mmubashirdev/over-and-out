@@ -11,7 +11,7 @@ Over & Out is a university Android project for an offline push-to-talk radio. It
 
 ## Build
 
-Install JDK 17 and the Android SDK platform matching `compileSdk` (currently API 36), then build the debug APK:
+Install JDK 25 and the Android SDK platform matching `compileSdk` (currently API 36), then build the debug APK. The app and core continue to target Java 17 bytecode:
 
 ```bash
 ./gradlew assembleDebug

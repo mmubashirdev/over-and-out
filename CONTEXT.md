@@ -6,7 +6,7 @@ Over & Out is a university Android project for an offline push-to-talk radio. Th
 
 - Kotlin, Jetpack Compose Material 3, and Gradle Kotlin DSL.
 - `:app` is the Android application (`app.overandout.radio`), with minimum API 26 and compile/target API 36.
-- `:core` is a pure Kotlin/JVM module using the Java 17 toolchain. It must not depend on Android APIs.
+- `:core` is a pure Kotlin/JVM module using the JDK 25 toolchain and targeting Java 17 bytecode. It must not depend on Android APIs.
 - The app does not currently declare a dependency on `:core`.
 - Dependency and plugin versions are centralized in `gradle/libs.versions.toml`.
 
