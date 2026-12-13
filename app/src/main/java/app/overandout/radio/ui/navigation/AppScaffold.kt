@@ -29,11 +29,15 @@ private data class BottomNavItem(
     val iconRes: Int,
 )
 
+/**
+ * Four bottom-nav tabs matching the reference image:
+ *   Radio | Peers | Sessions | Diagnostics
+ */
 private val bottomNavItems = listOf(
-    BottomNavItem(Screen.Radio,    "Radio",    R.drawable.ic_nav_radio),
-    BottomNavItem(Screen.Map,      "Map",      R.drawable.ic_nav_map),
-    BottomNavItem(Screen.Peers,    "Peers",    R.drawable.ic_nav_peers),
-    BottomNavItem(Screen.Settings, "Settings", R.drawable.ic_nav_settings),
+    BottomNavItem(Screen.Radio,       "Radio",       R.drawable.ic_nav_radio),
+    BottomNavItem(Screen.Peers,       "Peers",       R.drawable.ic_nav_peers),
+    BottomNavItem(Screen.SessionLog,  "Sessions",    R.drawable.ic_nav_sessions),
+    BottomNavItem(Screen.Diagnostics, "Diagnostics", R.drawable.ic_nav_diagnostics),
 )
 
 /** Root screens that show the bottom bar */
@@ -56,7 +60,7 @@ fun AppScaffold() {
 
 @Composable
 private fun AppBottomBar(navController: NavController) {
-    val backStack by navController.currentBackStackEntryAsState()
+    val backStack    by navController.currentBackStackEntryAsState()
     val currentRoute = backStack?.destination?.route
 
     // Only show the bar on the four root tabs
@@ -81,12 +85,12 @@ private fun AppBottomBar(navController: NavController) {
                 },
                 icon = {
                     Icon(
-                        painter           = painterResource(item.iconRes),
+                        painter            = painterResource(item.iconRes),
                         contentDescription = item.label,
                     )
                 },
-                label   = { Text(item.label) },
-                colors  = NavigationBarItemDefaults.colors(
+                label  = { Text(item.label) },
+                colors = NavigationBarItemDefaults.colors(
                     selectedIconColor   = GreenPrimary,
                     selectedTextColor   = GreenPrimary,
                     unselectedIconColor = TextSecondary,

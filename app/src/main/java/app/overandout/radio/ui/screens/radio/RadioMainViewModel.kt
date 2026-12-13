@@ -20,19 +20,19 @@ class RadioMainViewModel : ViewModel() {
 
     fun incrementChannel() = _uiState.update { state ->
         val next = if (state.channel >= MAX_CHANNEL) 1 else state.channel + 1
-        state.copy(channel = next)
+        state.copy(channel = next, statusText = "Listening...")
     }
 
     fun decrementChannel() = _uiState.update { state ->
         val prev = if (state.channel <= 1) MAX_CHANNEL else state.channel - 1
-        state.copy(channel = prev)
+        state.copy(channel = prev, statusText = "Listening...")
     }
 
     // ── PTT ──────────────────────────────────────────────────────────────────
 
-    fun onPttDown() = _uiState.update { it.copy(isPttActive = true) }
+    fun onPttDown() = _uiState.update { it.copy(isPttActive = true, statusText = "Transmitting...") }
 
-    fun onPttUp() = _uiState.update { it.copy(isPttActive = false) }
+    fun onPttUp() = _uiState.update { it.copy(isPttActive = false, statusText = "Listening...") }
 
     // ── Controls ─────────────────────────────────────────────────────────────
 
@@ -41,6 +41,8 @@ class RadioMainViewModel : ViewModel() {
     fun toggleScan() = _uiState.update { it.copy(isScanning = !it.isScanning) }
 
     fun toggleMonitor() = _uiState.update { it.copy(isMonitoring = !it.isMonitoring) }
+
+    fun toggleBusyLockout() = _uiState.update { it.copy(busyLockout = !it.busyLockout) }
 
     fun cycleSquelch() = _uiState.update { state ->
         val levels  = SquelchLevel.entries

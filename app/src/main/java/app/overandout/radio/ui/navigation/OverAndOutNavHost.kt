@@ -24,44 +24,48 @@ fun OverAndOutNavHost(
         startDestination = Screen.Radio.route,
         modifier         = modifier,
     ) {
+        // ── Bottom-nav root tabs ──────────────────────────────────────────
         composable(Screen.Radio.route) {
             RadioMainScreen(
-                onNavigateToLog         = { navController.navigate(Screen.SessionLog.route) },
-                onNavigateToEmergency   = { navController.navigate(Screen.EmergencyAlert.route) },
-                onNavigateToMissions    = { navController.navigate(Screen.MissionProfiles.route) },
-            )
-        }
-        composable(Screen.Map.route) {
-            SquadMapScreen(
-                onNavigateToDiagnostics = { navController.navigate(Screen.Diagnostics.route) },
+                onNavigateToLog       = { navController.navigate(Screen.SessionLog.route) },
+                onNavigateToEmergency = { navController.navigate(Screen.EmergencyAlert.route) },
+                onNavigateToMissions  = { navController.navigate(Screen.MissionProfiles.route) },
             )
         }
         composable(Screen.Peers.route) {
             PeersScreen()
         }
-        composable(Screen.Settings.route) {
-            SettingsScreen(
-                onNavigateUp            = { navController.navigateUp() },
-            )
-        }
+        // Sessions and Diagnostics are root tabs — no up button needed
         composable(Screen.SessionLog.route) {
             SessionLogScreen(
-                onNavigateUp            = { navController.navigateUp() },
+                onNavigateUp = { navController.navigateUp() },
             )
         }
         composable(Screen.Diagnostics.route) {
             DiagnosticsScreen(
-                onNavigateUp            = { navController.navigateUp() },
+                onNavigateUp = { navController.navigateUp() },
+            )
+        }
+
+        // ── Secondary screens (no bottom bar) ────────────────────────────
+        composable(Screen.Map.route) {
+            SquadMapScreen(
+                onNavigateToDiagnostics = { navController.navigate(Screen.Diagnostics.route) },
+            )
+        }
+        composable(Screen.Settings.route) {
+            SettingsScreen(
+                onNavigateUp = { navController.navigateUp() },
             )
         }
         composable(Screen.EmergencyAlert.route) {
             EmergencyAlertScreen(
-                onCancelAlert           = { navController.navigateUp() },
+                onCancelAlert = { navController.navigateUp() },
             )
         }
         composable(Screen.MissionProfiles.route) {
             MissionProfilesScreen(
-                onNavigateUp            = { navController.navigateUp() },
+                onNavigateUp = { navController.navigateUp() },
             )
         }
     }

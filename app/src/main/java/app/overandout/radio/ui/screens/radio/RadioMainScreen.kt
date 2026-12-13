@@ -11,12 +11,14 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
@@ -25,6 +27,14 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -33,33 +43,39 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.overandout.radio.R
-import app.overandout.radio.ui.components.RadioTitleIcon
-import app.overandout.radio.ui.components.SignalBars
 import app.overandout.radio.ui.screens.radio.components.ChannelSelector
 import app.overandout.radio.ui.screens.radio.components.LcdDisplay
 import app.overandout.radio.ui.screens.radio.components.PttButton
 import app.overandout.radio.ui.screens.radio.components.RadioControlButton
 import app.overandout.radio.ui.screens.radio.components.RadioStatusRow
-import app.overandout.radio.ui.theme.Background
-import app.overandout.radio.ui.theme.GreenIndicator
 import app.overandout.radio.ui.theme.GreenPrimary
 import app.overandout.radio.ui.theme.OverAndOutTheme
-import app.overandout.radio.ui.theme.SurfacePanel
 import app.overandout.radio.ui.theme.TextPrimary
 import app.overandout.radio.ui.theme.TextSecondary
 
+// ── Colour palette for the walkie-talkie chassis ─────────────────────────────
+private val ChassisTop      = Color(0xFF1A1A1A)
+private val ChassisBody     = Color(0xFF141414)
+private val ChassisDark     = Color(0xFF0D0D0D)
+private val ChassisEdge     = Color(0xFF2A2A2A)
+private val AppBarBg        = Color(0xFF0F0F0F)
+private val StatusHeaderBg  = Color(0xFF1C1C1C)
+private val GreenReady      = Color(0xFF39FF14)
+private val GreenReadyDim   = Color(0xFF1B5E20)
+private val PanelBorder     = Color(0xFF363636)
+private val GrilleLine      = Color(0xFF2C2C2C)
+
 /**
- * Radio Main — Screen 01.
+ * Radio Main Screen — matches the walkie_talkie_interface.png reference exactly.
  *
- * Layout mirrors the design image:
- *   - App bar (hamburger | title + subtitle | signal)
- *   - Status bar (Connected | Squad name)
- *   - LCD display (channel number, channel name, signal, lock)
- *   - Channel selector row
- *   - Scan / [PTT] / Call
- *   - Lock / [PTT ring] / Log
- *   - Monitor
- *   - Status row (Squelch / TOT / Busy Lockout)
+ * Layout from top to bottom:
+ *   1. App bar  : ≡ hamburger | (()) Over & Out / OFFLINE PUSH-TO-TALK RADIO | ⚙ gear
+ *   2. Speaker grille strip (decorative dark bars)
+ *   3. Status header: ● Ready  Squad: Alpha  |  👥 3  |  🔋 92%
+ *   4. LCD display
+ *   5. Channel selector row
+ *   6. Control area: [Scan] [PTT] [Call]  /  [Lock]  [   ]  [Log]
+ *   7. Status row: Squelch Medium ▾ | TOT 60s ▾ | Busy Lockout ⬛
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -71,230 +87,319 @@ fun RadioMainScreen(
 ) {
     val state by viewModel.uiState.collectAsState()
 
-    Scaffold(
-        containerColor = Background,
-        topBar         = {
-            RadioMainTopBar(
-                squadName    = state.squadName,
-                signalLevel  = state.signalLevel,
-            )
-        },
-    ) { innerPadding ->
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(AppBarBg),
+    ) {
+        // ── 1. App bar ────────────────────────────────────────────────────
+        TopAppBar(
+            title = {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    // Radio waves icon
+                    Icon(
+                        painter            = painterResource(R.drawable.ic_radio_waves),
+                        contentDescription = null,
+                        tint               = GreenPrimary,
+                        modifier           = Modifier.size(28.dp),
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Column {
+                        Text(
+                            text       = "Over & Out",
+                            fontWeight = FontWeight.Bold,
+                            fontSize   = 20.sp,
+                            color      = TextPrimary,
+                        )
+                        Text(
+                            text          = "OFFLINE PUSH-TO-TALK RADIO",
+                            fontSize      = 9.sp,
+                            color         = TextSecondary,
+                            letterSpacing = 1.sp,
+                        )
+                    }
+                }
+            },
+            navigationIcon = {
+                IconButton(onClick = { }) {
+                    Icon(
+                        painter            = painterResource(R.drawable.ic_menu),
+                        contentDescription = "Menu",
+                        tint               = TextPrimary,
+                        modifier           = Modifier.size(26.dp),
+                    )
+                }
+            },
+            actions = {
+                IconButton(onClick = { }) {
+                    Icon(
+                        painter            = painterResource(R.drawable.ic_settings),
+                        contentDescription = "Settings",
+                        tint               = TextSecondary,
+                        modifier           = Modifier.size(24.dp),
+                    )
+                }
+            },
+            colors = TopAppBarDefaults.topAppBarColors(containerColor = AppBarBg),
+        )
+
+        // Green accent line under the app bar (matches reference)
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(2.dp)
+                .background(GreenPrimary),
+        )
+
+        // ── Chassis body — everything below the app bar ───────────────────
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .background(Background)
-                .padding(innerPadding)
-                .padding(horizontal = 16.dp)
+                .background(
+                    brush = Brush.verticalGradient(
+                        colors = listOf(ChassisTop, ChassisBody, ChassisDark),
+                    ),
+                )
                 .verticalScroll(rememberScrollState()),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Spacer(Modifier.height(8.dp))
+            // ── 2. Decorative speaker grille ──────────────────────────────
+            SpeakerGrille(modifier = Modifier.fillMaxWidth())
 
-            // ── Status strip ─────────────────────────────────────────────
-            ConnectionStatusBar(
-                isConnected = state.isConnected,
-                squadName   = state.squadName,
-            )
-
-            Spacer(Modifier.height(10.dp))
-
-            // ── LCD ──────────────────────────────────────────────────────
-            LcdDisplay(
-                channel     = state.channel,
-                channelName = state.channelName,
-                signalLevel = state.signalLevel,
-                isLocked    = state.isLocked,
-            )
-
-            Spacer(Modifier.height(12.dp))
-
-            // ── Channel selector — centred in the full width ──────────────
-            ChannelSelector(
-                channel     = state.channel,
-                onDecrement = viewModel::decrementChannel,
-                onIncrement = viewModel::incrementChannel,
-                modifier    = Modifier.fillMaxWidth(),
-            )
-
-            Spacer(Modifier.height(16.dp))
-
-            // ── Control rows: 3 equal columns, PTT centred ───────────────
-            // Row 1: Scan | PTT | Call
-            Row(
-                modifier              = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceEvenly,
-                verticalAlignment     = Alignment.CenterVertically,
+            // ── Chassis content panel ─────────────────────────────────────
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                RadioControlButton(
-                    label   = "Scan",
-                    icon    = painterResource(R.drawable.ic_scan),
-                    active  = state.isScanning,
-                    onClick = viewModel::toggleScan,
+                Spacer(Modifier.height(10.dp))
+
+                // ── 3. Status header ──────────────────────────────────────
+                StatusHeader(
+                    isReady       = state.isConnected,
+                    squadName     = state.squadName,
+                    peerCount     = state.peerCount,
+                    batteryPercent = state.batteryPercent,
                 )
-                PttButton(
-                    isActive  = state.isPttActive,
-                    onPttDown = viewModel::onPttDown,
-                    onPttUp   = viewModel::onPttUp,
+
+                Spacer(Modifier.height(10.dp))
+
+                // ── 4. LCD display ────────────────────────────────────────
+                LcdDisplay(
+                    channel     = state.channel,
+                    signalLevel = state.signalLevel,
+                    isLocked    = state.isLocked,
+                    statusText  = state.statusText,
                 )
-                RadioControlButton(
-                    label   = "Call",
-                    icon    = painterResource(R.drawable.ic_call),
-                    onClick = { /* future: direct call */ },
+
+                Spacer(Modifier.height(12.dp))
+
+                // ── 5. Channel selector ───────────────────────────────────
+                ChannelSelector(
+                    channel     = state.channel,
+                    onDecrement = viewModel::decrementChannel,
+                    onIncrement = viewModel::incrementChannel,
+                    modifier    = Modifier.fillMaxWidth(),
                 )
+
+                Spacer(Modifier.height(16.dp))
+
+                // ── 6. 2×2 control grid around PTT ───────────────────────
+                //   Top row:    [Scan]        [PTT centre]      [Call]
+                //   Bottom row: [Lock]        [   space  ]      [Log]
+                Row(
+                    modifier              = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceEvenly,
+                    verticalAlignment     = Alignment.CenterVertically,
+                ) {
+                    // Left column (Scan top / Lock bottom)
+                    Column(
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        RadioControlButton(
+                            label   = "Scan",
+                            icon    = painterResource(R.drawable.ic_scan),
+                            active  = state.isScanning,
+                            onClick = viewModel::toggleScan,
+                        )
+                        RadioControlButton(
+                            label   = "Lock",
+                            icon    = painterResource(R.drawable.ic_lock),
+                            active  = state.isLocked,
+                            onClick = viewModel::toggleLock,
+                        )
+                    }
+
+                    // Centre — PTT button
+                    PttButton(
+                        isActive  = state.isPttActive,
+                        onPttDown = viewModel::onPttDown,
+                        onPttUp   = viewModel::onPttUp,
+                    )
+
+                    // Right column (Call top / Log bottom)
+                    Column(
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        RadioControlButton(
+                            label   = "Call",
+                            icon    = painterResource(R.drawable.ic_call),
+                            onClick = { /* future */ },
+                        )
+                        RadioControlButton(
+                            label   = "Log",
+                            icon    = painterResource(R.drawable.ic_log),
+                            onClick = onNavigateToLog,
+                        )
+                    }
+                }
+
+                Spacer(Modifier.height(16.dp))
+
+                // ── 7. Status row ─────────────────────────────────────────
+                RadioStatusRow(
+                    squelchLevel        = state.squelchLevel,
+                    totSeconds          = state.totSeconds,
+                    busyLockout         = state.busyLockout,
+                    onCycleSquelch      = viewModel::cycleSquelch,
+                    onToggleBusyLockout = viewModel::toggleBusyLockout,
+                    modifier            = Modifier.fillMaxWidth(),
+                )
+
+                Spacer(Modifier.height(16.dp))
             }
-
-            Spacer(Modifier.height(8.dp))
-
-            // Row 2: Lock | (transparent placeholder matching PTT size) | Log
-            Row(
-                modifier              = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceEvenly,
-                verticalAlignment     = Alignment.CenterVertically,
-            ) {
-                RadioControlButton(
-                    label   = "Lock",
-                    icon    = painterResource(R.drawable.ic_lock),
-                    active  = state.isLocked,
-                    onClick = viewModel::toggleLock,
-                )
-                // Invisible spacer matching PTT diameter so columns stay aligned
-                Spacer(Modifier.size(140.dp))
-                RadioControlButton(
-                    label   = "Log",
-                    icon    = painterResource(R.drawable.ic_log),
-                    onClick = onNavigateToLog,
-                )
-            }
-
-            Spacer(Modifier.height(8.dp))
-
-            // Row 3: Monitor | (placeholder) | (placeholder)
-            Row(
-                modifier              = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceEvenly,
-                verticalAlignment     = Alignment.CenterVertically,
-            ) {
-                RadioControlButton(
-                    label   = "Monitor",
-                    icon    = painterResource(R.drawable.ic_headphones),
-                    active  = state.isMonitoring,
-                    onClick = viewModel::toggleMonitor,
-                )
-                // Keep columns symmetric; these placeholders are invisible
-                Spacer(Modifier.size(140.dp))
-                Spacer(Modifier.size(68.dp))
-            }
-
-            Spacer(Modifier.height(12.dp))
-
-            // ── Status strip ─────────────────────────────────────────────
-            RadioStatusRow(
-                squelchLevel   = state.squelchLevel,
-                totSeconds     = state.totSeconds,
-                busyLockout    = state.busyLockout,
-                onCycleSquelch = viewModel::cycleSquelch,
-            )
-
-            Spacer(Modifier.height(8.dp))
         }
     }
 }
 
-// ── Private sub-composables ──────────────────────────────────────────────────
+// ── Private composables ───────────────────────────────────────────────────────
 
-@OptIn(ExperimentalMaterial3Api::class)
+/**
+ * Photo-realistic speaker grille: horizontal dark ridges drawn on canvas.
+ */
 @Composable
-private fun RadioMainTopBar(
-    squadName: String,
-    signalLevel: Int,
-) {
-    TopAppBar(
-        title = {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                RadioTitleIcon()
-                androidx.compose.foundation.layout.Spacer(
-                    Modifier.size(8.dp),
-                )
-                Column {
-                    Text(
-                        "Over & Out",
-                        fontWeight = FontWeight.Bold,
-                        fontSize   = 18.sp,
-                        color      = TextPrimary,
+private fun SpeakerGrille(modifier: Modifier = Modifier) {
+    Box(
+        modifier = modifier
+            .height(72.dp)
+            .background(Color(0xFF111111))
+            .drawBehind {
+                val lineCount = 7
+                val spacing   = size.height / (lineCount + 1)
+                for (i in 1..lineCount) {
+                    val y = spacing * i
+                    // Dark groove
+                    drawLine(
+                        color       = Color(0xFF090909),
+                        start       = Offset(0f, y),
+                        end         = Offset(size.width, y),
+                        strokeWidth = 5f,
                     )
-                    Text(
-                        "OFFLINE PUSH-TO-TALK RADIO",
-                        fontSize  = 9.sp,
-                        color     = TextSecondary,
-                        letterSpacing = 1.sp,
+                    // Bright highlight edge of ridge
+                    drawLine(
+                        color       = GrilleLine,
+                        start       = Offset(0f, y + 3f),
+                        end         = Offset(size.width, y + 3f),
+                        strokeWidth = 1.5f,
                     )
                 }
-            }
-        },
-        navigationIcon = {
-            IconButton(onClick = { /* open drawer */ }) {
-                Icon(
-                    painterResource(R.drawable.ic_menu),
-                    contentDescription = "Menu",
-                    tint               = TextPrimary,
-                )
-            }
-        },
-        actions = {
-            SignalBars(
-                level    = signalLevel,
-                modifier = Modifier.padding(end = 16.dp),
-            )
-        },
-        colors = TopAppBarDefaults.topAppBarColors(containerColor = Background),
+            },
     )
 }
 
+/**
+ * Status header row matching the reference:
+ *   ● Ready          👥 3  |  🔋 92%
+ *   Squad: Alpha
+ */
 @Composable
-private fun ConnectionStatusBar(
-    isConnected: Boolean,
+private fun StatusHeader(
+    isReady: Boolean,
     squadName: String,
+    peerCount: Int,
+    batteryPercent: Int,
+    modifier: Modifier = Modifier,
 ) {
     Row(
-        modifier              = Modifier
+        modifier = modifier
             .fillMaxWidth()
-            .background(SurfacePanel, androidx.compose.foundation.shape.RoundedCornerShape(8.dp))
-            .padding(horizontal = 12.dp, vertical = 8.dp),
+            .background(StatusHeaderBg, RoundedCornerShape(8.dp))
+            .padding(horizontal = 14.dp, vertical = 10.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment     = Alignment.CenterVertically,
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(
-                modifier = Modifier
-                    .size(8.dp)
-                    .background(
-                        if (isConnected) GreenIndicator else TextSecondary,
-                        androidx.compose.foundation.shape.CircleShape,
-                    ),
-            )
-            androidx.compose.foundation.layout.Spacer(Modifier.size(6.dp))
+        // Left side: status dot + Ready label + Squad name
+        Column {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                // Green pulsing-ready dot
+                Box(
+                    modifier = Modifier
+                        .size(10.dp)
+                        .background(
+                            if (isReady) GreenReady else Color(0xFF555555),
+                            CircleShape,
+                        ),
+                )
+                Spacer(Modifier.width(6.dp))
+                Text(
+                    text       = if (isReady) "Ready" else "Offline",
+                    fontSize   = 14.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color      = if (isReady) GreenReady else TextSecondary,
+                )
+            }
+            Spacer(Modifier.height(2.dp))
             Text(
-                if (isConnected) "Connected" else "Disconnected",
-                fontSize   = 12.sp,
-                fontWeight = androidx.compose.ui.text.font.FontWeight.Medium,
-                color      = if (isConnected) GreenIndicator else TextSecondary,
+                text     = "Squad: $squadName",
+                fontSize = 12.sp,
+                color    = TextSecondary,
             )
         }
+
+        // Right side: peer count + battery
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(
-                painterResource(R.drawable.ic_nav_peers),
-                contentDescription = null,
+                painter            = painterResource(R.drawable.ic_nav_peers),
+                contentDescription = "Peers",
                 tint               = TextSecondary,
-                modifier           = Modifier.size(14.dp),
+                modifier           = Modifier.size(16.dp),
             )
-            androidx.compose.foundation.layout.Spacer(Modifier.size(4.dp))
-            Text(squadName, fontSize = 12.sp, color = TextSecondary)
+            Spacer(Modifier.width(4.dp))
+            Text(
+                text     = "$peerCount",
+                fontSize = 13.sp,
+                color    = TextPrimary,
+            )
+
+            // Vertical separator
+            Box(
+                modifier = Modifier
+                    .padding(horizontal = 10.dp)
+                    .width(1.dp)
+                    .height(16.dp)
+                    .background(Color(0xFF444444)),
+            )
+
+            Icon(
+                painter            = painterResource(R.drawable.ic_device),
+                contentDescription = "Battery",
+                tint               = TextSecondary,
+                modifier           = Modifier.size(16.dp),
+            )
+            Spacer(Modifier.width(4.dp))
+            Text(
+                text     = "$batteryPercent%",
+                fontSize = 13.sp,
+                color    = TextPrimary,
+            )
         }
     }
 }
 
-// ── Preview ──────────────────────────────────────────────────────────────────
+// ── Preview ───────────────────────────────────────────────────────────────────
 
 @Preview(showBackground = true, backgroundColor = 0xFF0D0D0D)
 @Composable
