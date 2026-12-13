@@ -5,21 +5,25 @@ plugins {
 }
 
 android {
-    namespace = "app.overandout.radio"
-    compileSdk = 36
+    namespace         = "app.overandout.radio"
+    compileSdk        = 36
     buildToolsVersion = "37.0.0"
 
     defaultConfig {
         applicationId = "app.overandout.radio"
-        minSdk = 26
-        targetSdk = 36
-        versionCode = 1
-        versionName = "1.0"
+        minSdk        = 26
+        targetSdk     = 36
+        versionCode   = 1
+        versionName   = "1.0"
     }
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
+    }
+
+    kotlinOptions {
+        jvmTarget = "17"
     }
 
     buildFeatures {
@@ -28,8 +32,27 @@ android {
 }
 
 dependencies {
+    // ── Compose BOM (pins all Compose library versions) ──────────────────────
     implementation(platform(libs.compose.bom))
+
+    // ── Compose core ─────────────────────────────────────────────────────────
     implementation(libs.activity.compose)
     implementation(libs.compose.ui)
+    implementation(libs.compose.ui.tooling.preview)
     implementation(libs.compose.material3)
+    implementation(libs.compose.material.icons.extended)
+
+    // ── Navigation ────────────────────────────────────────────────────────────
+    implementation(libs.navigation.compose)
+
+    // ── Lifecycle / ViewModel ─────────────────────────────────────────────────
+    implementation(libs.lifecycle.viewmodel.compose)
+    implementation(libs.lifecycle.runtime.ktx)
+
+    // ── Coroutines ────────────────────────────────────────────────────────────
+    implementation(libs.kotlinx.coroutines.android)
+
+    // ── Debug ─────────────────────────────────────────────────────────────────
+    debugImplementation(libs.compose.ui.tooling)
+    debugImplementation(libs.compose.ui.test.manifest)
 }
