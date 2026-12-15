@@ -1,0 +1,205 @@
+package app.overandout.radio.data.transport
+
+import android.content.Context
+import android.util.Log
+import app.overandout.core.Packet
+import app.overandout.core.PeerInfo
+import app.overandout.core.TransportChannel
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.merge
+import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+/**
+ * Orchestrates all transport channels and exposes a single send/receive surface.
+ *
+ * # Priority
+ *   1. Wi-Fi Direct P2P      — highest bandwidth, lowest latency (~2–10 ms)
+ *   2. UDP Mesh (uni router) — works across the LAN; relies on relay hops for AP isolation
+ *   3. Relay Phone           — store-and-forward through intermediate phones
+ *   4. LoRa Bridge           — 1–5 km range, very low throughput (~250 bps effective)
+ *
+ * # Send strategy
+ * [send] transmits on ALL available transports simultaneously for redundancy
+ * (belt-and-suspenders).  Audio packets are large (480 bytes) so we skip LoRa
+ * for audio — LoRa only carries PING/PONG/EMERGENCY/RELAY packets.
+ *
+ * # Deduplication
+ * Every received packet flows through [RelayPhoneTransport.onReceive] which
+ * handles deduplication and re-forwarding.  The de-duped stream is exposed via
+ * [inbound] for the audio pipeline and ViewModels.
+ *
+ * # Stats
+ * [stats] is a [StateFlow<TransportStats>] updated on every inbound packet.
+ */
+class TransportManager(context: Context) {
+
+    companion object {
+        private const val TAG = "TransportManager"
+    }
+
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    val wifiDirect = WifiDirectTransport(context)
+    val udpMesh    = UdpMeshTransport(context)
+    val relay      = RelayPhoneTransport()
+    val lora       = LoRaBridgeTransport(context)
+
+    // ── Unified inbound ────────────────────────────────────────────────────
+    private val _inbound = MutableSharedFlow<Packet>(extraBufferCapacity = 256)
+    val inbound: SharedFlow<Packet> = _inbound.asSharedFlow()
+
+    // ── Peer list (merged from all transports) ─────────────────────────────
+    private val _peers = MutableStateFlow<List<PeerInfo>>(emptyList())
+    val peers: StateFlow<List<PeerInfo>> = _peers.asStateFlow()
+
+    // ── Live stats ─────────────────────────────────────────────────────────
+    private val _stats = MutableStateFlow(TransportStats())
+    val stats: StateFlow<TransportStats> = _stats.asStateFlow()
+
+    // ── Active transport (best current path) ──────────────────────────────
+    private val _activeTransport = MutableStateFlow(TransportChannel.NONE)
+    val activeTransport: StateFlow<TransportChannel> = _activeTransport.asStateFlow()
+
+    fun start() {
+        wifiDirect.start()
+        udpMesh.start()
+        lora.start()
+
+        // Merge inbound streams from all transports
+        scope.launch {
+            merge(
+                wifiDirect.inbound,
+                udpMesh.inbound,
+                lora.inbound,
+            ).collect { pkt ->
+                val shouldForward = relay.onReceive(pkt)
+                if (!shouldForward) {
+                    // Packet is new and not being relayed — deliver to app
+                    _inbound.emit(pkt)
+                    recordStats(pkt)
+                }
+            }
+        }
+
+        // Relay output → re-send on all transports
+        scope.launch {
+            relay.relayOut.collect { pkt ->
+                sendOnTransports(pkt, skipLora = pkt.payload.size > LoRaBridgeTransport.MAX_LORA_PAYLOAD)
+                _inbound.emit(pkt)   // also deliver locally
+                recordStats(pkt)
+            }
+        }
+
+        // Merge peer lists
+        scope.launch {
+            combine(wifiDirect.peers, udpMesh.peers, lora.peers) { wdPeers, udpPeers, loraPeers ->
+                mergePeers(wdPeers, udpPeers, loraPeers)
+            }.collect { merged ->
+                _peers.value = merged
+                updateActiveTransport(merged)
+            }
+        }
+    }
+
+    fun stop() {
+        wifiDirect.stop()
+        udpMesh.stop()
+        lora.stop()
+        relay.destroy()
+        scope.cancel()
+    }
+
+    /**
+     * Send a packet via all available transports.
+     * Audio packets are skipped over LoRa due to bandwidth constraints.
+     */
+    fun send(packet: Packet) {
+        scope.launch {
+            sendOnTransports(
+                packet,
+                skipLora = packet.payload.size > LoRaBridgeTransport.MAX_LORA_PAYLOAD,
+            )
+        }
+    }
+
+    // ── Internal helpers ───────────────────────────────────────────────────
+
+    private fun sendOnTransports(packet: Packet, skipLora: Boolean) {
+        wifiDirect.send(packet)
+        udpMesh.send(packet)
+        if (!skipLora && lora.connected.value) {
+            lora.send(packet)
+        }
+    }
+
+    private fun mergePeers(vararg lists: List<PeerInfo>): List<PeerInfo> {
+        val map = mutableMapOf<String, PeerInfo>()
+        lists.forEach { list ->
+            list.forEach { peer ->
+                val existing = map[peer.peerId]
+                // Keep the entry with the strongest signal
+                if (existing == null || (peer.rssi ?: Int.MIN_VALUE) > (existing.rssi ?: Int.MIN_VALUE)) {
+                    map[peer.peerId] = peer
+                }
+            }
+        }
+        val now = System.currentTimeMillis()
+        return map.values
+            .map { it.copy(isOnline = (now - it.seenAtMs) < PeerInfo.TIMEOUT_MS) }
+            .sortedByDescending { it.seenAtMs }
+    }
+
+    private fun updateActiveTransport(peers: List<PeerInfo>) {
+        val best = peers
+            .filter { it.isOnline }
+            .maxByOrNull { it.rssi ?: Int.MIN_VALUE }
+            ?.transport ?: TransportChannel.NONE
+        _activeTransport.value = best
+    }
+
+    private fun recordStats(pkt: Packet) {
+        val nowMs = System.currentTimeMillis()
+        val latency = (nowMs - pkt.timestampMs).coerceIn(0, 2000).toInt()
+        _stats.update { s ->
+            val newSamples = (s.latencySamples + latency.toFloat()).takeLast(50)
+            s.copy(
+                lastTransport    = pkt.transport,
+                rssi             = pkt.rssi,
+                latencyMs        = latency,
+                latencySamples   = newSamples,
+                packetsReceived  = s.packetsReceived + 1,
+            )
+        }
+        _activeTransport.value = pkt.transport
+    }
+}
+
+/**
+ * Live transport metrics exposed to [DiagnosticsViewModel].
+ */
+data class TransportStats(
+    val lastTransport:   TransportChannel = TransportChannel.NONE,
+    val rssi:            Int?             = null,
+    val latencyMs:       Int              = 0,
+    val latencySamples:  List<Float>      = emptyList(),
+    val packetsReceived: Long             = 0L,
+    val packetLoss:      Double           = 0.0,
+    val jitterMs:        Int              = 0,
+)
+
+/** Needed because LoRaBridgeTransport.MAX_LORA_PAYLOAD is a companion const. */
+private val LoRaBridgeTransport.Companion.MAX_LORA_PAYLOAD: Int get() = 220

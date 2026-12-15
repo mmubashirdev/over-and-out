@@ -2,6 +2,7 @@ plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
+    id("org.jetbrains.kotlin.kapt")
 }
 
 android {
@@ -32,6 +33,9 @@ android {
 }
 
 dependencies {
+    // ── Core module (domain model: Packet, PeerInfo, TransportChannel, …) ────
+    implementation(project(":core"))
+
     // ── Compose BOM (pins all Compose library versions) ──────────────────────
     implementation(platform(libs.compose.bom))
 
@@ -51,6 +55,13 @@ dependencies {
 
     // ── Coroutines ────────────────────────────────────────────────────────────
     implementation(libs.kotlinx.coroutines.android)
+    implementation(libs.kotlinx.coroutines.core)
+
+    // ── Persistence ───────────────────────────────────────────────────────────
+    implementation(libs.room.runtime)
+    implementation(libs.room.ktx)
+    kapt(libs.room.compiler)
+    implementation(libs.datastore.preferences)
 
     // ── Debug ─────────────────────────────────────────────────────────────────
     debugImplementation(libs.compose.ui.tooling)

@@ -4,33 +4,36 @@ package app.overandout.radio.ui.screens.diagnostics
  * UI state for the Diagnostics screen.
  */
 data class DiagnosticsUiState(
-    val networkStatus: NetworkStatus             = NetworkStatus(),
-    val deviceInfo: DeviceInfo                   = DeviceInfo(),
-    val transport: TransportInfo                 = TransportInfo(),
-    val latencySamples: List<Float>              = sampleLatency(),
+    val networkStatus:  NetworkStatus       = NetworkStatus(),
+    val deviceInfo:     DeviceInfo          = DeviceInfo(),
+    val transport:      TransportInfo       = TransportInfo(),
+    val latencySamples: List<Float>         = sampleLatency(),
 )
 
 data class NetworkStatus(
-    val isConnected: Boolean   = true,
-    val connectionType: String = "Wi-Fi (2.4 GHz)",
-    val signalLevel: Int       = 4,
-    val packetLoss: Double     = 0.8,
-    val jitterMs: Int          = 12,
-    val latencyMs: Int         = 148,
+    val isConnected:    Boolean  = false,
+    val connectionType: String   = "No connection",
+    val signalLevel:    Int      = 0,
+    val packetLoss:     Double   = 0.0,
+    val jitterMs:       Int      = 0,
+    val latencyMs:      Int      = 0,
 )
 
 data class DeviceInfo(
-    val model: String       = "Pixel 8",
-    val androidVersion: Int = 15,
-    val batteryPercent: Int = 87,
+    val model:          String   = android.os.Build.MODEL,
+    val androidVersion: Int      = android.os.Build.VERSION.SDK_INT,
+    val batteryPercent: Int      = -1,
 )
 
 data class TransportInfo(
-    val multicastSupported: Boolean  = true,
-    val wifiDirectAvailable: Boolean = true,
+    val multicastSupported:  Boolean = true,
+    val wifiDirectAvailable: Boolean = false,
+    val loraConnected:       Boolean = false,
+    val activeTransport:     String  = "NONE",
+    val peerCount:           Int     = 0,
 )
 
-/** Fake latency samples for the sparkline chart. */
+/** Seed latency samples used before any real data arrives. */
 private fun sampleLatency(): List<Float> = listOf(
     40f, 55f, 48f, 62f, 70f, 58f, 65f, 72f, 60f, 80f,
     75f, 68f, 90f, 85f, 78f, 92f, 88f, 95f, 82f, 100f,
