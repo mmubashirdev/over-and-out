@@ -1,40 +1,63 @@
 [versions]
-agp = "8.13.2"
-kotlin = "2.2.21"
-hilt = "2.57.1"
-coroutines = "1.10.2"
-room = "2.8.4"
-datastore = "1.1.7"
-composeBom = "2025.10.00"
-junit = "4.13.2"
-mockk = "1.14.5"
-turbine = "1.2.1"
-ktlint = "13.1.0"
-detekt = "2.0.0-alpha.7"
+agp          = "8.13.2"
+kotlin       = "2.2.21"
+hilt         = "2.57.1"
+coroutines   = "1.10.2"
+room         = "2.8.4"
+datastore    = "1.1.7"
+composeBom   = "2025.10.00"
+navigation   = "2.9.0"
+lifecycle    = "2.9.1"
+junit        = "4.13.2"
+mockk        = "1.14.5"
+turbine      = "1.2.1"
+ktlint       = "13.1.0"
+detekt       = "2.0.0-alpha.7"
 
 [libraries]
-hilt-android = { module = "com.google.dagger:hilt-android", version.ref = "hilt" }
-hilt-compiler = { module = "com.google.dagger:hilt-compiler", version.ref = "hilt" }
-kotlinx-coroutines-core = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core", version.ref = "coroutines" }
-kotlinx-coroutines-android = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-android", version.ref = "coroutines" }
-kotlinx-coroutines-test = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-test", version.ref = "coroutines" }
-room-runtime = { module = "androidx.room:room-runtime", version.ref = "room" }
-room-ktx = { module = "androidx.room:room-ktx", version.ref = "room" }
-room-compiler = { module = "androidx.room:room-compiler", version.ref = "room" }
-datastore-preferences = { module = "androidx.datastore:datastore-preferences", version.ref = "datastore" }
-datastore = { module = "androidx.datastore:datastore", version.ref = "datastore" }
-compose-bom = { module = "androidx.compose:compose-bom", version.ref = "composeBom" }
-compose-ui = { module = "androidx.compose.ui:ui" }
-compose-material3 = { module = "androidx.compose.material3:material3" }
-activity-compose = { module = "androidx.activity:activity-compose" }
-junit = { module = "junit:junit", version.ref = "junit" }
-mockk = { module = "io.mockk:mockk", version.ref = "mockk" }
-turbine = { module = "app.cash.turbine:turbine", version.ref = "turbine" }
+# ── Compose BOM + core ───────────────────────────────────────────────────────
+compose-bom                    = { module = "androidx.compose:compose-bom",                   version.ref = "composeBom" }
+compose-ui                     = { module = "androidx.compose.ui:ui" }
+compose-ui-tooling             = { module = "androidx.compose.ui:ui-tooling" }
+compose-ui-tooling-preview     = { module = "androidx.compose.ui:ui-tooling-preview" }
+compose-ui-test-manifest       = { module = "androidx.compose.ui:ui-test-manifest" }
+compose-material3              = { module = "androidx.compose.material3:material3" }
+compose-material-icons-extended= { module = "androidx.compose.material:material-icons-extended" }
+activity-compose               = { module = "androidx.activity:activity-compose" }
+
+# ── Navigation ────────────────────────────────────────────────────────────────
+navigation-compose             = { module = "androidx.navigation:navigation-compose",          version.ref = "navigation" }
+
+# ── Lifecycle / ViewModel ─────────────────────────────────────────────────────
+lifecycle-viewmodel-compose    = { module = "androidx.lifecycle:lifecycle-viewmodel-compose",  version.ref = "lifecycle" }
+lifecycle-runtime-ktx          = { module = "androidx.lifecycle:lifecycle-runtime-ktx",        version.ref = "lifecycle" }
+
+# ── Coroutines ────────────────────────────────────────────────────────────────
+kotlinx-coroutines-core        = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core",   version.ref = "coroutines" }
+kotlinx-coroutines-android     = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-android", version.ref = "coroutines" }
+kotlinx-coroutines-test        = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-test",   version.ref = "coroutines" }
+
+# ── DI (Hilt – for future injection) ─────────────────────────────────────────
+hilt-android                   = { module = "com.google.dagger:hilt-android",                  version.ref = "hilt" }
+hilt-compiler                  = { module = "com.google.dagger:hilt-compiler",                  version.ref = "hilt" }
+
+# ── Persistence ───────────────────────────────────────────────────────────────
+room-runtime                   = { module = "androidx.room:room-runtime",                       version.ref = "room" }
+room-ktx                       = { module = "androidx.room:room-ktx",                           version.ref = "room" }
+room-compiler                  = { module = "androidx.room:room-compiler",                      version.ref = "room" }
+datastore-preferences          = { module = "androidx.datastore:datastore-preferences",         version.ref = "datastore" }
+datastore                      = { module = "androidx.datastore:datastore",                     version.ref = "datastore" }
+
+# ── Testing ───────────────────────────────────────────────────────────────────
+junit                          = { module = "junit:junit",                                      version.ref = "junit" }
+mockk                          = { module = "io.mockk:mockk",                                   version.ref = "mockk" }
+turbine                        = { module = "app.cash.turbine:turbine",                         version.ref = "turbine" }
 
 [plugins]
-android-application = { id = "com.android.application", version.ref = "agp" }
-kotlin-android = { id = "org.jetbrains.kotlin.android", version.ref = "kotlin" }
-kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
-kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }
-ktlint = { id = "org.jlleitschuh.gradle.ktlint", version.ref = "ktlint" }
-detekt = { id = "dev.detekt", version.ref = "detekt" }
+android-application = { id = "com.android.application",          version.ref = "agp"    }
+kotlin-android      = { id = "org.jetbrains.kotlin.android",      version.ref = "kotlin" }
+kotlin-compose      = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
+kotlin-jvm          = { id = "org.jetbrains.kotlin.jvm",          version.ref = "kotlin" }
+kotlin-kapt         = { id = "org.jetbrains.kotlin.kapt",          version.ref = "kotlin" }
+ktlint              = { id = "org.jlleitschuh.gradle.ktlint",     version.ref = "ktlint" }
+detekt              = { id = "dev.detekt",                        version.ref = "detekt" }
