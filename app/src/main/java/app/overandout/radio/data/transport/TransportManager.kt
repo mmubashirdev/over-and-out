@@ -1,6 +1,7 @@
 package app.overandout.radio.data.transport
 
 import android.content.Context
+import android.net.wifi.WifiManager
 import android.util.Log
 import app.overandout.core.Packet
 import app.overandout.core.PeerInfo
@@ -9,6 +10,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -29,9 +31,11 @@ import kotlinx.coroutines.launch
  *
  * # Priority
  *   1. Wi-Fi Direct P2P      — highest bandwidth, lowest latency (~2–10 ms)
- *   2. UDP Mesh (uni router) — works across the LAN; relies on relay hops for AP isolation
- *   3. Relay Phone           — store-and-forward through intermediate phones
- *   4. LoRa Bridge           — 1–5 km range, very low throughput (~250 bps effective)
+ *   2. Wi-Fi Aware (NAN)     — device-to-device on the same SSID; bypasses
+ *                             AP client isolation (e.g. LGU student Wi-Fi)
+ *   3. UDP Mesh (uni router) — works across the LAN; relies on relay hops for AP isolation
+ *   4. Relay Phone           — store-and-forward through intermediate phones
+ *   5. LoRa Bridge           — 1–5 km range, very low throughput (~250 bps effective)
  *
  * # Send strategy
  * [send] transmits on ALL available transports simultaneously for redundancy
@@ -55,9 +59,17 @@ class TransportManager(context: Context, private val localDeviceId: String = "")
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     val wifiDirect = WifiDirectTransport(context)
+    val wifiAware  = WifiAwareTransport(context, localDeviceId)
     val udpMesh    = UdpMeshTransport(context)
     val relay      = RelayPhoneTransport()
     val lora       = LoRaBridgeTransport(context)
+
+    private val wifiManager = context.applicationContext
+        .getSystemService(Context.WIFI_SERVICE) as? WifiManager
+
+    /** SSID of the Wi-Fi network we're currently on (e.g. "LGU-Students"). */
+    private val _wifiSsid = MutableStateFlow<String?>(null)
+    val wifiSsid: StateFlow<String?> = _wifiSsid.asStateFlow()
 
     // ── Unified inbound ────────────────────────────────────────────────────
     private val _inbound = MutableSharedFlow<Packet>(extraBufferCapacity = 256)
@@ -81,8 +93,10 @@ class TransportManager(context: Context, private val localDeviceId: String = "")
         if (!started.compareAndSet(false, true)) return
 
         wifiDirect.start()
+        wifiAware.start()
         udpMesh.start()
         lora.start()
+        scope.launch { ssidLoop() }
 
         // Merge inbound streams from all transports.
         // relay.onReceive() dedupes by (srcId, seqNo): it returns true only for
@@ -91,6 +105,7 @@ class TransportManager(context: Context, private val localDeviceId: String = "")
         scope.launch {
             merge(
                 wifiDirect.inbound,
+                wifiAware.inbound,
                 udpMesh.inbound,
                 lora.inbound,
             ).collect { pkt ->
@@ -112,8 +127,10 @@ class TransportManager(context: Context, private val localDeviceId: String = "")
 
         // Merge peer lists
         scope.launch {
-            combine(wifiDirect.peers, udpMesh.peers, lora.peers) { wdPeers, udpPeers, loraPeers ->
-                mergePeers(wdPeers, udpPeers, loraPeers)
+            combine(
+                wifiDirect.peers, udpMesh.peers, lora.peers, wifiAware.peers,
+            ) { wdPeers, udpPeers, loraPeers, awarePeers ->
+                mergePeers(wdPeers, udpPeers, loraPeers, awarePeers)
             }.collect { merged ->
                 _peers.value = merged
                 updateActiveTransport(merged)
@@ -124,6 +141,7 @@ class TransportManager(context: Context, private val localDeviceId: String = "")
     fun stop() {
         started.set(false)
         wifiDirect.stop()
+        wifiAware.stop()
         udpMesh.stop()
         lora.stop()
         relay.destroy()
@@ -147,9 +165,22 @@ class TransportManager(context: Context, private val localDeviceId: String = "")
 
     private fun sendOnTransports(packet: Packet, skipLora: Boolean) {
         wifiDirect.send(packet)
+        wifiAware.send(packet)
         udpMesh.send(packet)
         if (!skipLora && lora.connected.value) {
             lora.send(packet)
+        }
+    }
+
+    /** Polls the current Wi-Fi SSID so Settings/Diagnostics can display it. */
+    private suspend fun ssidLoop() {
+        while (true) {
+            _wifiSsid.value = runCatching {
+                wifiManager?.connectionInfo?.ssid
+                    ?.removeSurrounding("\"")
+                    ?.takeIf { it.isNotBlank() && it != "<unknown ssid>" }
+            }.getOrNull()
+            delay(10_000)
         }
     }
 

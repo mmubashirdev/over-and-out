@@ -28,6 +28,7 @@ data class DeviceInfo(
 data class TransportInfo(
     val multicastSupported:  Boolean = true,
     val wifiDirectAvailable: Boolean = false,
+    val wifiAwareAvailable:  Boolean = false,
     val loraConnected:       Boolean = false,
     val activeTransport:     String  = "NONE",
     val peerCount:           Int     = 0,

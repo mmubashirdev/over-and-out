@@ -204,6 +204,11 @@ fun DiagnosticsScreen(
                         available = state.transport.wifiDirectAvailable,
                         badge     = if (state.transport.wifiDirectAvailable) "Available" else "Unavailable",
                     )
+                    TransportItem(
+                        label     = "Wi-Fi Aware",
+                        available = state.transport.wifiAwareAvailable,
+                        badge     = if (state.transport.wifiAwareAvailable) "Available" else "Unavailable",
+                    )
                 }
                 Spacer(Modifier.height(4.dp))
             }

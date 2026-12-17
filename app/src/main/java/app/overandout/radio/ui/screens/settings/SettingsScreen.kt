@@ -34,10 +34,11 @@ import app.overandout.radio.ui.theme.TextSecondary
 /**
  * Settings — Screen 04.
  *
- * Split into three [SectionCard]s:
+ * Split into four [SectionCard]s:
  *   1. Radio Settings
  *   2. Audio
- *   3. Appearance
+ *   3. Network & Transport
+ *   4. Appearance
  *
  * Toggles feed directly into the ViewModel; navigable rows (Scan List,
  * Priority Channel, etc.) will navigate deeper in a later iteration.
@@ -154,7 +155,34 @@ fun SettingsScreen(
 
             Spacer(Modifier.height(12.dp))
 
-            // ── 3. Appearance ─────────────────────────────────────────────
+            // ── 3. Network & Transport ───────────────────────────────────
+            SectionCard(
+                icon  = painterResource(R.drawable.ic_network),
+                title = "Network & Transport",
+            ) {
+                SettingsRow(
+                    label    = "Wi-Fi Network",
+                    trailing = SettingsTrailing.Value(state.wifiSsid ?: "Not connected"),
+                )
+                SettingsRow(
+                    label    = "Wi-Fi Aware (NAN)",
+                    trailing = SettingsTrailing.Value(
+                        if (state.wifiAwareAvailable) "Available" else "Unavailable",
+                    ),
+                )
+                SettingsRow(
+                    label    = "Phone Relay",
+                    trailing = SettingsTrailing.Toggle(
+                        checked         = state.phoneRelayEnabled,
+                        onCheckedChange = viewModel::setPhoneRelay,
+                    ),
+                    showDivider = false,
+                )
+            }
+
+            Spacer(Modifier.height(12.dp))
+
+            // ── 4. Appearance ─────────────────────────────────────────────
             SectionCard(
                 icon  = painterResource(R.drawable.ic_appearance),
                 title = "Appearance",

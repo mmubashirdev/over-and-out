@@ -38,6 +38,8 @@ class DiagnosticsViewModel : ViewModel() {
                         multicastSupported  = true,
                         wifiDirectAvailable = svc.transportManager.wifiDirect.peers.value.isNotEmpty()
                                               || transport == TransportChannel.WIFI_DIRECT,
+                        wifiAwareAvailable  = svc.transportManager.wifiAware.available.value
+                                              || transport == TransportChannel.WIFI_AWARE,
                         loraConnected       = svc.transportManager.lora.connected.value,
                         activeTransport     = transport.name,
                         peerCount           = peerCount,
@@ -60,6 +62,7 @@ class DiagnosticsViewModel : ViewModel() {
 
     private fun TransportChannel.friendlyName(): String = when (this) {
         TransportChannel.WIFI_DIRECT  -> "Wi-Fi Direct P2P"
+        TransportChannel.WIFI_AWARE   -> "Wi-Fi Aware (NAN)"
         TransportChannel.UDP_MESH     -> "UDP Mesh (LAN)"
         TransportChannel.RELAY_PHONE  -> "Relay Phone"
         TransportChannel.LORA_BRIDGE  -> "LoRa Bridge"

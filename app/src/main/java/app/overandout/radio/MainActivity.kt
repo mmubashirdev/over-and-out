@@ -22,6 +22,7 @@ import app.overandout.radio.ui.screens.map.SquadMapViewModel
 import app.overandout.radio.ui.screens.peers.PeersViewModel
 import app.overandout.radio.ui.screens.radio.RadioMainViewModel
 import app.overandout.radio.ui.screens.sessionlog.SessionLogViewModel
+import app.overandout.radio.ui.screens.settings.SettingsViewModel
 import app.overandout.radio.ui.theme.OverAndOutTheme
 /**
  * Single-activity host.
@@ -40,6 +41,7 @@ class MainActivity : ComponentActivity() {
     private val mapVm:         SquadMapViewModel    by viewModels()
     private val sessionLogVm:  SessionLogViewModel  by viewModels()
     private val diagnosticsVm: DiagnosticsViewModel by viewModels()
+    private val settingsVm:     SettingsViewModel     by viewModels()
 
     private var radioService: RadioForegroundService? = null
     private var serviceBound = false
@@ -55,6 +57,7 @@ class MainActivity : ComponentActivity() {
             mapVm.attachService(service)
             sessionLogVm.attachService(service)
             diagnosticsVm.attachService(service)
+            settingsVm.attachService(service)
         }
 
         override fun onServiceDisconnected(name: ComponentName) {

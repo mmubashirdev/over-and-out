@@ -18,7 +18,7 @@ Always commit small changes to git frequently so progress is not lost.
 ### Phase completed: PTT audio pipeline + transport layer
 
 The build compiles cleanly (`./gradlew assembleDebug` + `testDebugUnitTest` → `BUILD SUCCESSFUL`).  
-The push-to-talk loop is wired end-to-end: PTT press → `AudioRecord` (16 kHz/16-bit/mono, 20 ms frames) → `Packet` (AUDIO) → `TransportManager` → peers' `AudioTrack` playback.  Real radio transport (Wi-Fi Direct P2P, UDP multicast/broadcast mesh with TTL relay, Bluetooth LoRa bridge, phone-relay store-and-forward) is implemented in `data/transport/`.
+The push-to-talk loop is wired end-to-end: PTT press → `AudioRecord` (16 kHz/16-bit/mono, 20 ms frames) → `Packet` (AUDIO) → `TransportManager` → peers' `AudioTrack` playback.  Real radio transport (Wi-Fi Direct P2P, UDP multicast/broadcast mesh with TTL relay, Bluetooth LoRa bridge, Wi-Fi Aware/NAN discovery, phone-relay store-and-forward) is implemented in `data/transport/`.
 
 There are also uncommitted UI changes in progress (nav reorder to Radio/Map/Peers/Settings, radio screen header redesign) — not part of the PTT commit.
 
@@ -59,7 +59,7 @@ There are also uncommitted UI changes in progress (nav reorder to Radio/Map/Peer
 
 #### Screen 04 — Settings (`ui/screens/settings/`)
 - `SettingsUiState.kt` + `SettingsViewModel.kt`
-- `SettingsScreen.kt` — scrollable sections (Radio, Audio, Appearance, Network, Device, Transport) built with `SectionCard` + `SettingsRow`; toggles are live (Channel Scan, Busy Lockout, Voice Filter, Vibration); Cue Volume has a live `Slider`
+- `SettingsScreen.kt` — scrollable sections (Radio, Audio, Appearance, Network & Transport, Device, Transport) built with `SectionCard` + `SettingsRow`; toggles are live (Channel Scan, Busy Lockout, Voice Filter, Vibration, Phone Relay, Wi-Fi Aware); Cue Volume has a live `Slider`; Network & Transport shows current Wi-Fi SSID, Wi-Fi Aware status, and Phone Relay toggle
 
 #### Screen 05 — Session Log (`ui/screens/sessionlog/`)
 - `SessionLogUiState.kt` + `SessionLogViewModel.kt`
@@ -98,7 +98,7 @@ Permissions declared: `INTERNET`, `ACCESS_NETWORK_STATE`, `ACCESS_WIFI_STATE`, `
 | Area | Work needed |
 |---|---|
 | Audio / PTT | Done: `AudioPipeline` + `RadioForegroundService`; remaining — hardware testing on real devices, VAD/squelch gating, PTT keying packets |
-| Transport layer | Done: `TransportManager` + Wi-Fi Direct / UDP mesh / relay / LoRa; remaining — field-test AP-isolation behaviour, adaptive bitrate |
+| Transport layer | Done: `TransportManager` + Wi-Fi Direct / UDP mesh / relay / LoRa / Wi-Fi Aware; remaining — field-test AP-isolation behaviour, adaptive bitrate |
 | Bluetooth fallback | Done: `LoRaBridgeTransport` (SPP); needs a paired LoRa bridge device address in Settings to activate |
 | Persistence | Room database for session log; DataStore for settings and mission profiles (deps declared, not wired) |
 | Real map | Replace the placeholder `Box` with an OSMDroid `MapView` using an offline LGU campus tile file |

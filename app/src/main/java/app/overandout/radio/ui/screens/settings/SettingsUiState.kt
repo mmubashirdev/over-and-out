@@ -18,4 +18,8 @@ data class SettingsUiState(
     // Appearance
     val theme: String               = "Tactical Dark",
     val vibration: Boolean          = true,
+    // Network & Transport (live values from RadioForegroundService)
+    val wifiSsid: String?           = null,
+    val wifiAwareAvailable: Boolean = false,
+    val phoneRelayEnabled: Boolean  = true,
 )

@@ -3,7 +3,6 @@ package app.overandout.radio.data.transport
 import android.util.Log
 import app.overandout.core.Packet
 import app.overandout.core.PacketCodec
-import app.overandout.core.PacketType
 import app.overandout.core.PeerInfo
 import app.overandout.core.TransportChannel
 import kotlinx.coroutines.CoroutineScope
@@ -145,8 +144,9 @@ class RelayPhoneTransport {
                     if (now - entry.storedAt > STORE_TTL_MS) {
                         iter.remove()
                     } else {
+                        // Keep the original packet type — receivers must still
+                        // see AUDIO/PING/etc., not a RELAY envelope they can't use.
                         val retry = entry.packet.copy(
-                            type      = PacketType.RELAY,
                             ttl       = Packet.DEFAULT_TTL,
                             transport = TransportChannel.RELAY_PHONE,
                         )
