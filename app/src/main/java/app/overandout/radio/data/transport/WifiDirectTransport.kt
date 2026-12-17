@@ -11,6 +11,7 @@ import android.net.wifi.p2p.WifiP2pManager
 import android.net.wifi.p2p.WifiP2pManager.ActionListener
 import android.os.Build
 import android.util.Log
+import app.overandout.core.Packet
 import app.overandout.core.PacketCodec
 import app.overandout.core.PeerInfo
 import app.overandout.core.TransportChannel
@@ -30,7 +31,6 @@ import java.io.InputStream
 import java.io.OutputStream
 import java.net.ServerSocket
 import java.net.Socket
-import app.overandout.core.Packet
 
 /**
  * Wi-Fi Direct (WifiP2pManager) transport.
@@ -46,11 +46,26 @@ import app.overandout.core.Packet
  *    WPA3-SAE / 5 GHz band preference where available, to maximise range.
  * 5. All reads/writes happen on the IO dispatcher using raw TCP sockets.
  */
-class WifiDirectTransport(private val context: Context) {
-
+class WifiDirectTransport(
+    private val context: Context,
+) {
     companion object {
         private const val TAG = "WifiDirectTransport"
         const val P2P_PORT = 8988
+
+        /**
+         * Frames [payload] as [4-byte big-endian length][payload] — the wire
+         * format read by handleSocket's framed reader.
+         */
+        internal fun framePacket(payload: ByteArray): ByteArray {
+            val frame = ByteArray(4 + payload.size)
+            frame[0] = (payload.size shr 24).toByte()
+            frame[1] = (payload.size shr 16).toByte()
+            frame[2] = (payload.size shr 8).toByte()
+            frame[3] = payload.size.toByte()
+            System.arraycopy(payload, 0, frame, 4, payload.size)
+            return frame
+        }
     }
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -67,17 +82,19 @@ class WifiDirectTransport(private val context: Context) {
     private val connections = mutableMapOf<String, Pair<InputStream, OutputStream>>()
 
     // ── Multicast lock ──────────────────────────────────────────────────────
-    private val wifiManager = context.applicationContext
-        .getSystemService(Context.WIFI_SERVICE) as WifiManager
+    private val wifiManager =
+        context.applicationContext
+            .getSystemService(Context.WIFI_SERVICE) as WifiManager
     private val multicastLock: WifiManager.MulticastLock =
         wifiManager.createMulticastLock("OverAndOut").apply { setReferenceCounted(true) }
 
     // ── P2P manager (null on devices without Wi-Fi Direct) ──────────────────
     private val p2pManager: WifiP2pManager? =
         context.getSystemService(Context.WIFI_P2P_SERVICE) as? WifiP2pManager
-    private val channel: WifiP2pManager.Channel? = p2pManager?.let {
-        runCatching { it.initialize(context, context.mainLooper, null) }.getOrNull()
-    }
+    private val channel: WifiP2pManager.Channel? =
+        p2pManager?.let {
+            runCatching { it.initialize(context, context.mainLooper, null) }.getOrNull()
+        }
 
     /** Runs [block] only when both the manager and channel are available. */
     private inline fun withP2p(block: (WifiP2pManager, WifiP2pManager.Channel) -> Unit) {
@@ -87,12 +104,13 @@ class WifiDirectTransport(private val context: Context) {
     }
 
     private val receiver = WifiP2pBroadcastReceiver()
-    private val intentFilter = IntentFilter().apply {
-        addAction(WifiP2pManager.WIFI_P2P_STATE_CHANGED_ACTION)
-        addAction(WifiP2pManager.WIFI_P2P_PEERS_CHANGED_ACTION)
-        addAction(WifiP2pManager.WIFI_P2P_CONNECTION_CHANGED_ACTION)
-        addAction(WifiP2pManager.WIFI_P2P_THIS_DEVICE_CHANGED_ACTION)
-    }
+    private val intentFilter =
+        IntentFilter().apply {
+            addAction(WifiP2pManager.WIFI_P2P_STATE_CHANGED_ACTION)
+            addAction(WifiP2pManager.WIFI_P2P_PEERS_CHANGED_ACTION)
+            addAction(WifiP2pManager.WIFI_P2P_CONNECTION_CHANGED_ACTION)
+            addAction(WifiP2pManager.WIFI_P2P_THIS_DEVICE_CHANGED_ACTION)
+        }
 
     private var serverSocket: ServerSocket? = null
     private var isGroupOwner = false
@@ -129,12 +147,7 @@ class WifiDirectTransport(private val context: Context) {
     fun send(packet: Packet) {
         val payload = PacketCodec.encode(packet)
         // Frame as [4-byte big-endian length][payload] to match handleSocket's reader
-        val frame = ByteArray(4 + payload.size)
-        frame[0] = (payload.size shr 24).toByte()
-        frame[1] = (payload.size shr 16).toByte()
-        frame[2] = (payload.size shr 8).toByte()
-        frame[3] = payload.size.toByte()
-        System.arraycopy(payload, 0, frame, 4, payload.size)
+        val frame = framePacket(payload)
         scope.launch {
             connections.values.toList().forEach { (_, out) ->
                 runCatching {
@@ -149,20 +162,37 @@ class WifiDirectTransport(private val context: Context) {
 
     private fun discoverPeers() {
         withP2p { m, c ->
-            m.discoverPeers(c, object : ActionListener {
-                override fun onSuccess() { Log.d(TAG, "discoverPeers started") }
-                override fun onFailure(reason: Int) { Log.w(TAG, "discoverPeers failed: $reason") }
-            })
+            m.discoverPeers(
+                c,
+                object : ActionListener {
+                    override fun onSuccess() {
+                        Log.d(TAG, "discoverPeers started")
+                    }
+
+                    override fun onFailure(reason: Int) {
+                        Log.w(TAG, "discoverPeers failed: $reason")
+                    }
+                },
+            )
         }
     }
 
     private fun connectTo(device: WifiP2pDevice) {
         val config = runCatching { buildConfig(device) }.getOrNull() ?: return
         withP2p { m, c ->
-            m.connect(c, config, object : ActionListener {
-                override fun onSuccess() { Log.d(TAG, "Connect initiated to ${device.deviceAddress}") }
-                override fun onFailure(reason: Int) { Log.w(TAG, "Connect failed: $reason") }
-            })
+            m.connect(
+                c,
+                config,
+                object : ActionListener {
+                    override fun onSuccess() {
+                        Log.d(TAG, "Connect initiated to ${device.deviceAddress}")
+                    }
+
+                    override fun onFailure(reason: Int) {
+                        Log.w(TAG, "Connect failed: $reason")
+                    }
+                },
+            )
         }
     }
 
@@ -170,9 +200,10 @@ class WifiDirectTransport(private val context: Context) {
      * Build a WifiP2pConfig requesting 5 GHz / max power on API 29+.
      * Falls back to default config on older devices.
      */
-    private fun buildConfig(device: WifiP2pDevice): WifiP2pConfig {
-        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            WifiP2pConfig.Builder()
+    private fun buildConfig(device: WifiP2pDevice): WifiP2pConfig =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            WifiP2pConfig
+                .Builder()
                 .setDeviceAddress(android.net.MacAddress.fromString(device.deviceAddress))
                 // 5 GHz has better penetration through walls and less interference
                 .setGroupOperatingBand(WifiP2pConfig.GROUP_OWNER_BAND_5GHZ)
@@ -180,18 +211,18 @@ class WifiDirectTransport(private val context: Context) {
         } else {
             WifiP2pConfig().apply { deviceAddress = device.deviceAddress }
         }
-    }
 
     // ── TCP server (Group Owner listens; clients connect) ───────────────────
 
     private fun startServer() {
         scope.launch {
-            val ss = try {
-                ServerSocket(P2P_PORT).also { serverSocket = it }
-            } catch (e: Exception) {
-                Log.w(TAG, "P2P server socket failed: ${e.message}")
-                return@launch
-            }
+            val ss =
+                try {
+                    ServerSocket(P2P_PORT).also { serverSocket = it }
+                } catch (e: Exception) {
+                    Log.w(TAG, "P2P server socket failed: ${e.message}")
+                    return@launch
+                }
             Log.d(TAG, "P2P server listening on $P2P_PORT")
             while (!ss.isClosed) {
                 val sock = runCatching { ss.accept() }.getOrNull() ?: break
@@ -202,7 +233,7 @@ class WifiDirectTransport(private val context: Context) {
 
     private fun handleSocket(sock: Socket) {
         val peerId = sock.inetAddress.hostAddress ?: "unknown"
-        val ins  = sock.getInputStream()
+        val ins = sock.getInputStream()
         val outs = sock.getOutputStream()
         connections[peerId] = Pair(ins, outs)
         scope.launch {
@@ -210,10 +241,11 @@ class WifiDirectTransport(private val context: Context) {
                 try {
                     // Read framed packet: [4-byte big-endian length][payload]
                     val header = ins.readExactly(4) ?: break
-                    val len = ((header[0].toInt() and 0xFF) shl 24) or
-                              ((header[1].toInt() and 0xFF) shl 16) or
-                              ((header[2].toInt() and 0xFF) shl 8)  or
-                               (header[3].toInt() and 0xFF)
+                    val len =
+                        ((header[0].toInt() and 0xFF) shl 24) or
+                            ((header[1].toInt() and 0xFF) shl 16) or
+                            ((header[2].toInt() and 0xFF) shl 8) or
+                            (header[3].toInt() and 0xFF)
                     if (len <= 0 || len > 65536) break
                     val body = ins.readExactly(len) ?: break
                     PacketCodec.decode(body)?.let { pkt ->
@@ -236,20 +268,24 @@ class WifiDirectTransport(private val context: Context) {
     // ── Broadcast receiver ──────────────────────────────────────────────────
 
     private inner class WifiP2pBroadcastReceiver : BroadcastReceiver() {
-        override fun onReceive(ctx: Context, intent: Intent) {
+        override fun onReceive(
+            ctx: Context,
+            intent: Intent,
+        ) {
             when (intent.action) {
                 WifiP2pManager.WIFI_P2P_PEERS_CHANGED_ACTION -> {
                     withP2p { m, c ->
                         m.requestPeers(c) { peerList ->
-                            val updated = peerList.deviceList.map { dev ->
-                                PeerInfo(
-                                    peerId    = dev.deviceAddress,
-                                    callsign  = dev.deviceName.ifBlank { dev.deviceAddress },
-                                    transport = TransportChannel.WIFI_DIRECT,
-                                    isOnline  = dev.status == WifiP2pDevice.CONNECTED,
-                                    seenAtMs  = System.currentTimeMillis(),
-                                )
-                            }
+                            val updated =
+                                peerList.deviceList.map { dev ->
+                                    PeerInfo(
+                                        peerId = dev.deviceAddress,
+                                        callsign = dev.deviceName.ifBlank { dev.deviceAddress },
+                                        transport = TransportChannel.WIFI_DIRECT,
+                                        isOnline = dev.status == WifiP2pDevice.CONNECTED,
+                                        seenAtMs = System.currentTimeMillis(),
+                                    )
+                                }
                             _peers.value = updated
                             // Try to connect to any available peer
                             peerList.deviceList
@@ -259,23 +295,25 @@ class WifiDirectTransport(private val context: Context) {
                     }
                 }
                 WifiP2pManager.WIFI_P2P_CONNECTION_CHANGED_ACTION -> {
-                    val networkInfo = if (Build.VERSION.SDK_INT >= 33) {
-                        intent.getParcelableExtra(
-                            WifiP2pManager.EXTRA_NETWORK_INFO,
-                            android.net.NetworkInfo::class.java
-                        )
-                    } else {
-                        @Suppress("DEPRECATION")
-                        intent.getParcelableExtra(WifiP2pManager.EXTRA_NETWORK_INFO)
-                    }
+                    val networkInfo =
+                        if (Build.VERSION.SDK_INT >= 33) {
+                            intent.getParcelableExtra(
+                                WifiP2pManager.EXTRA_NETWORK_INFO,
+                                android.net.NetworkInfo::class.java,
+                            )
+                        } else {
+                            @Suppress("DEPRECATION")
+                            intent.getParcelableExtra(WifiP2pManager.EXTRA_NETWORK_INFO)
+                        }
                     if (networkInfo?.isConnected == true) {
                         withP2p { m, c ->
                             m.requestConnectionInfo(c) { info ->
                                 isGroupOwner = info.isGroupOwner
                                 if (!isGroupOwner) {
                                     // Client: connect TCP socket to the group owner
-                                    val goAddr = info.groupOwnerAddress.hostAddress
-                                        ?: return@requestConnectionInfo
+                                    val goAddr =
+                                        info.groupOwnerAddress.hostAddress
+                                            ?: return@requestConnectionInfo
                                     scope.launch {
                                         runCatching {
                                             val sock = Socket(goAddr, P2P_PORT)
@@ -293,6 +331,7 @@ class WifiDirectTransport(private val context: Context) {
 
     private object NoopActionListener : ActionListener {
         override fun onSuccess() = Unit
+
         override fun onFailure(reason: Int) = Unit
     }
 }
