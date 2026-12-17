@@ -118,7 +118,7 @@ class UdpMeshTransport(private val context: Context) {
             val sock  = MulticastSocket(MULTICAST_PORT).also { multicastSocket = it }
             sock.joinGroup(group)
             sock.timeToLive = Packet.DEFAULT_TTL      // IP-layer TTL = 4 hops
-            sock.loopbackMode = false                  // receive our own multicasts (self-test)
+            sock.loopbackMode = false                  // don't receive our own multicasts
 
             val buf = ByteArray(MAX_DATAGRAM)
             val dgram = DatagramPacket(buf, buf.size)

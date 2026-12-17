@@ -67,8 +67,10 @@ class LoRaBridgeTransport(private val context: Context) {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
-    private val btManager   = context.getSystemService(Context.BLUETOOTH_SERVICE) as BluetoothManager
-    private val btAdapter: BluetoothAdapter? = btManager.adapter
+    // adapter is null when Bluetooth is absent or BLUETOOTH_CONNECT was denied
+    private val btAdapter: BluetoothAdapter? = runCatching {
+        (context.getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager)?.adapter
+    }.getOrNull()
 
     private val _inbound = MutableSharedFlow<Packet>(extraBufferCapacity = 64)
     val inbound: SharedFlow<Packet> = _inbound.asSharedFlow()
@@ -126,7 +128,8 @@ class LoRaBridgeTransport(private val context: Context) {
                 continue
             }
             val adapter = btAdapter
-            if (adapter == null || !adapter.isEnabled) {
+            // isEnabled/getRemoteDevice throw SecurityException without BLUETOOTH_CONNECT
+            if (adapter == null || !runCatching { adapter.isEnabled }.getOrDefault(false)) {
                 delay(RECONNECT_DELAY_MS)
                 continue
             }
@@ -143,7 +146,7 @@ class LoRaBridgeTransport(private val context: Context) {
                 Log.d(TAG, "Connected to LoRa bridge $addr")
                 sendAtCommands(sock.outputStream)
                 readLoop(sock.inputStream)      // blocks until disconnect
-            } catch (e: IOException) {
+            } catch (e: Exception) {
                 Log.w(TAG, "LoRa connect failed: ${e.message}")
             } finally {
                 _connected.value = false

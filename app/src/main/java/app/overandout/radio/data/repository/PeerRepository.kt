@@ -1,5 +1,6 @@
 package app.overandout.radio.data.repository
 
+import app.overandout.core.Packet
 import app.overandout.core.PacketType
 import app.overandout.core.PeerInfo
 import app.overandout.radio.data.transport.TransportManager
@@ -22,13 +23,19 @@ import java.util.UUID
  * received [Packet]) and periodically sends PING packets so remote peers know
  * we exist.
  *
+ * # Identity
+ * [deviceId] must be the same ID the [app.overandout.radio.data.audio.AudioPipeline]
+ * puts in outgoing AUDIO packets — it is generated once by
+ * [app.overandout.radio.data.RadioForegroundService] and shared everywhere.
+ *
  * # Self entry
- * "You" always appears in the list as the first entry with signal level 5
- * and [PeerInfo.isOnline] = true.
+ * "You" always appears in the list as the first entry; any looped-back copy of
+ * our own packets is filtered out of the remote list.
  */
 class PeerRepository(
     private val transport: TransportManager,
     private val sessionLog: SessionLogRepository,
+    deviceId: String,
 ) {
     companion object {
         private const val PING_INTERVAL_MS = 10_000L
@@ -36,7 +43,10 @@ class PeerRepository(
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
-    private val selfId: String = UUID.randomUUID().toString().take(8).uppercase()
+    private val selfId: String = deviceId
+
+    /** Active radio channel, kept in sync by the service for PING packets. */
+    var channel: Int = 1
 
     /** Live peer list including the local device at position 0. */
     val peers: StateFlow<List<PeerInfo>> = transport.peers
@@ -48,7 +58,7 @@ class PeerRepository(
                 rssi     = 0,
                 seenAtMs = System.currentTimeMillis(),
             )
-            listOf(self) + remotePeers
+            listOf(self) + remotePeers.filter { it.peerId != selfId }
         }
         .stateIn(scope, SharingStarted.Eagerly, listOf())
 
@@ -58,17 +68,23 @@ class PeerRepository(
 
     fun destroy() = scope.cancel()
 
-    private suspend fun pingLoop() {
-        while (true) {
-            delay(PING_INTERVAL_MS)
-            val ping = app.overandout.core.Packet(
+    /** Sends an immediate PING so peers respond / refresh our presence. */
+    fun radioCheck() {
+        transport.send(
+            Packet(
                 id        = UUID.randomUUID().toString().take(8),
                 srcId     = selfId,
                 seqNo     = System.currentTimeMillis().toInt(),
-                channel   = 0,
+                channel   = channel,
                 type      = PacketType.PING,
             )
-            transport.send(ping)
+        )
+    }
+
+    private suspend fun pingLoop() {
+        while (true) {
+            delay(PING_INTERVAL_MS)
+            radioCheck()
         }
     }
 }

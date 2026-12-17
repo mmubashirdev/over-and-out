@@ -4,8 +4,9 @@ import app.overandout.core.PeerInfo
 import app.overandout.core.TransportChannel
 import app.overandout.radio.data.RadioForegroundService
 import app.overandout.radio.data.repository.PeerRepository
-import app.overandout.radio.data.transport.TransportManager
+import io.mockk.Runs
 import io.mockk.every
+import io.mockk.just
 import io.mockk.mockk
 import io.mockk.verify
 import kotlinx.coroutines.Dispatchers
@@ -119,19 +120,17 @@ class PeersViewModelTest {
     }
 
     @Test
-    fun `triggerRadioCheck sends ping when service attached`() = runTest {
+    fun `triggerRadioCheck delegates to peer repository`() = runTest {
         val vm = PeersViewModel()
-        val transport = mockk<TransportManager>(relaxed = true)
-        val svc = mockk<RadioForegroundService>()
-        every { svc.transportManager } returns transport
-        // also stub peerRepository for safety if needed
         val peerRepo = mockk<PeerRepository>()
         every { peerRepo.peers } returns MutableStateFlow(emptyList())
+        every { peerRepo.radioCheck() } just Runs
+        val svc = mockk<RadioForegroundService>()
         every { svc.peerRepository } returns peerRepo
 
         vm.attachService(svc)
         vm.triggerRadioCheck()
 
-        verify(exactly = 1) { transport.send(match { it.type == app.overandout.core.PacketType.PING }) }
+        verify(exactly = 1) { peerRepo.radioCheck() }
     }
 }

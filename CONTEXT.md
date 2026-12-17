@@ -13,13 +13,14 @@ Always commit small changes to git frequently so progress is not lost.
 
 ---
 
-## Current status — 2026-12-13
+## Current status — 2026-12-17
 
-### Phase completed: UI skeleton (all 8 screens)
+### Phase completed: PTT audio pipeline + transport layer
 
-The build compiles cleanly (`./gradlew assembleDebug` → `BUILD SUCCESSFUL`).  
-All 8 screens are wired into navigation and are interactive at the ViewModel level.  
-No real radio transport, Bluetooth, database, or network code exists yet — that is the next phase.
+The build compiles cleanly (`./gradlew assembleDebug` + `testDebugUnitTest` → `BUILD SUCCESSFUL`).  
+The push-to-talk loop is wired end-to-end: PTT press → `AudioRecord` (16 kHz/16-bit/mono, 20 ms frames) → `Packet` (AUDIO) → `TransportManager` → peers' `AudioTrack` playback.  Real radio transport (Wi-Fi Direct P2P, UDP multicast/broadcast mesh with TTL relay, Bluetooth LoRa bridge, phone-relay store-and-forward) is implemented in `data/transport/`.
+
+There are also uncommitted UI changes in progress (nav reorder to Radio/Map/Peers/Settings, radio screen header redesign) — not part of the PTT commit.
 
 ### What is fully implemented
 
@@ -96,14 +97,14 @@ Permissions declared: `INTERNET`, `ACCESS_NETWORK_STATE`, `ACCESS_WIFI_STATE`, `
 
 | Area | Work needed |
 |---|---|
-| Audio / PTT | `AudioRecord` + `AudioTrack` on a background service; push-to-talk audio pipeline |
-| Transport layer | Wi-Fi Direct (`WifiP2pManager`) or UDP multicast for peer discovery and voice packets |
-| Bluetooth fallback | BLE advertising + GATT for dead-zone coverage |
-| Persistence | Room database for session log; DataStore for settings and mission profiles |
+| Audio / PTT | Done: `AudioPipeline` + `RadioForegroundService`; remaining — hardware testing on real devices, VAD/squelch gating, PTT keying packets |
+| Transport layer | Done: `TransportManager` + Wi-Fi Direct / UDP mesh / relay / LoRa; remaining — field-test AP-isolation behaviour, adaptive bitrate |
+| Bluetooth fallback | Done: `LoRaBridgeTransport` (SPP); needs a paired LoRa bridge device address in Settings to activate |
+| Persistence | Room database for session log; DataStore for settings and mission profiles (deps declared, not wired) |
 | Real map | Replace the placeholder `Box` with an OSMDroid `MapView` using an offline LGU campus tile file |
-| Peer discovery | Actual `WifiP2pManager.discoverPeers()` → populate `PeersScreen` and `SquadMapScreen` with live data |
+| Peer discovery | UDP-mesh PING/PONG heartbeat works; Wi-Fi Direct `WifiP2pManager` discovery implemented but needs on-device validation |
 | Dependency injection | Hilt wiring for repositories into ViewModels |
-| Testing | Unit tests for ViewModels; Compose UI tests for critical flows |
+| Testing | Unit tests exist for ViewModels + core packets; add transport/instrumented tests |
 
 ---
 

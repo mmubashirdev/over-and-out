@@ -64,15 +64,6 @@ class PeersViewModel : ViewModel() {
 
     fun triggerRadioCheck() {
         // Sends a PING via all transports so every peer can respond with PONG
-        service?.transportManager?.let { tm ->
-            val ping = app.overandout.core.Packet(
-                id    = java.util.UUID.randomUUID().toString().take(8),
-                srcId = "local",
-                seqNo = System.currentTimeMillis().toInt(),
-                channel = 0,
-                type  = app.overandout.core.PacketType.PING,
-            )
-            tm.send(ping)
-        }
+        service?.peerRepository?.radioCheck()
     }
 }

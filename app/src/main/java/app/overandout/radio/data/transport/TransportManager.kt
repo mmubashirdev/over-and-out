@@ -21,6 +21,7 @@ import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.update
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.launch
 
 /**
@@ -45,7 +46,7 @@ import kotlinx.coroutines.launch
  * # Stats
  * [stats] is a [StateFlow<TransportStats>] updated on every inbound packet.
  */
-class TransportManager(context: Context) {
+class TransportManager(context: Context, private val localDeviceId: String = "") {
 
     companion object {
         private const val TAG = "TransportManager"
@@ -74,33 +75,38 @@ class TransportManager(context: Context) {
     private val _activeTransport = MutableStateFlow(TransportChannel.NONE)
     val activeTransport: StateFlow<TransportChannel> = _activeTransport.asStateFlow()
 
+    private val started = AtomicBoolean(false)
+
     fun start() {
+        if (!started.compareAndSet(false, true)) return
+
         wifiDirect.start()
         udpMesh.start()
         lora.start()
 
-        // Merge inbound streams from all transports
+        // Merge inbound streams from all transports.
+        // relay.onReceive() dedupes by (srcId, seqNo): it returns true only for
+        // first-seen packets, which are the ones delivered to the app.  Our own
+        // looped-back packets (broadcast/multicast self-receipt) are dropped.
         scope.launch {
             merge(
                 wifiDirect.inbound,
                 udpMesh.inbound,
                 lora.inbound,
             ).collect { pkt ->
-                val shouldForward = relay.onReceive(pkt)
-                if (!shouldForward) {
-                    // Packet is new and not being relayed — deliver to app
+                if (pkt.srcId == localDeviceId) return@collect
+                if (relay.onReceive(pkt)) {
                     _inbound.emit(pkt)
                     recordStats(pkt)
                 }
             }
         }
 
-        // Relay output → re-send on all transports
+        // Relay output → re-send on all transports.  The local app already
+        // received the original packet, so relayed copies are NOT re-delivered.
         scope.launch {
             relay.relayOut.collect { pkt ->
                 sendOnTransports(pkt, skipLora = pkt.payload.size > LoRaBridgeTransport.MAX_LORA_PAYLOAD)
-                _inbound.emit(pkt)   // also deliver locally
-                recordStats(pkt)
             }
         }
 
@@ -116,6 +122,7 @@ class TransportManager(context: Context) {
     }
 
     fun stop() {
+        started.set(false)
         wifiDirect.stop()
         udpMesh.stop()
         lora.stop()

@@ -88,30 +88,34 @@ class RelayPhoneTransport {
 
     /**
      * Called by [TransportManager] for every packet received on any transport.
-     * Returns true if the packet was scheduled for relay.
+     *
+     * @return `true` when the packet is first-seen and should be delivered to
+     *         the app layer; `false` for duplicates that must be dropped.
+     *         First-seen packets are also scheduled for relay (ttl > 1) or
+     *         queued for LoRa retry (ttl <= 1) as appropriate.
      */
     fun onReceive(packet: Packet): Boolean {
-        if (!_relayEnabled.value) return false
         val key = "${packet.srcId}:${packet.seqNo}"
         synchronized(seen) {
             if (seen.containsKey(key)) return false
             seen[key] = System.currentTimeMillis()
         }
-        // Only relay if TTL allows another hop
         if (packet.ttl <= 1) {
             Log.d(TAG, "TTL exhausted for ${packet.id}, storing for LoRa retry")
             enqueue(packet)
-            return false
+            return true
         }
-        val forwarded = packet.copy(
-            ttl       = packet.ttl - 1,
-            transport = TransportChannel.RELAY_PHONE,
-        )
-        scope.launch {
-            val jitter = (MIN_JITTER_MS..MAX_JITTER_MS).random()
-            delay(jitter)
-            _relayOut.emit(forwarded)
-            Log.d(TAG, "Relayed ${forwarded.id} ttl=${forwarded.ttl} via ${forwarded.transport}")
+        if (_relayEnabled.value) {
+            val forwarded = packet.copy(
+                ttl       = packet.ttl - 1,
+                transport = TransportChannel.RELAY_PHONE,
+            )
+            scope.launch {
+                val jitter = (MIN_JITTER_MS..MAX_JITTER_MS).random()
+                delay(jitter)
+                _relayOut.emit(forwarded)
+                Log.d(TAG, "Relayed ${forwarded.id} ttl=${forwarded.ttl} via ${forwarded.transport}")
+            }
         }
         return true
     }

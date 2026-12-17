@@ -72,27 +72,27 @@ class RelayPhoneTransportTest {
         assertTrue(relay.onReceive(c))
     }
 
-    // ── TTL = 1 goes to store, not relay ─────────────────────────────────────
+    // ── TTL <= 1 is still delivered; queued for LoRa retry instead ──────────
 
     @Test
-    fun `onReceive returns false when TTL is 1`() {
+    fun `onReceive returns true when TTL is 1`() {
         val result = relay.onReceive(packet(ttl = 1))
-        assertFalse(result)
+        assertTrue(result)
     }
 
     @Test
-    fun `onReceive returns false when TTL is 0`() {
+    fun `onReceive returns true when TTL is 0`() {
         val result = relay.onReceive(packet(ttl = 0))
-        assertFalse(result)
+        assertTrue(result)
     }
 
-    // ── Relay disabled ────────────────────────────────────────────────────────
+    // ── Relay disabled: still delivered, just not forwarded ──────────────────
 
     @Test
-    fun `onReceive returns false when relay is disabled`() {
+    fun `onReceive returns true when relay is disabled`() {
         relay.setRelayEnabled(false)
         val result = relay.onReceive(packet(ttl = 4))
-        assertFalse(result)
+        assertTrue(result)
     }
 
     @Test

@@ -7,6 +7,7 @@ import app.overandout.radio.data.repository.PeerRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.update
@@ -29,6 +30,9 @@ class RadioMainViewModel : ViewModel() {
     fun attachService(svc: RadioForegroundService) {
         service = svc
 
+        // Sync the radio channel with whatever the UI is already showing
+        svc.setChannel(_uiState.value.channel)
+
         // Live peer count + signal level
         svc.peerRepository.peers.onEach { peers ->
             val online = peers.count { it.isOnline }
@@ -47,10 +51,21 @@ class RadioMainViewModel : ViewModel() {
             _uiState.update { it.copy(statusText = "via ${transport.name.replace('_', ' ')}") }
         }.launchIn(viewModelScope)
 
-        // Battery: reflect TX active state
-        svc.audioPipeline.txActive.onEach { active ->
-            _uiState.update { it.copy(isPttActive = active, statusText = if (active) "Transmitting…" else "Listening…") }
-        }.launchIn(viewModelScope)
+        // TX/RX activity → PTT state + LCD status line
+        combine(svc.audioPipeline.txActive, svc.audioPipeline.rxActive) { tx, rx -> tx to rx }
+            .onEach { (tx, rx) ->
+                _uiState.update {
+                    it.copy(
+                        isPttActive = tx,
+                        statusText  = when {
+                            tx -> "Transmitting…"
+                            rx -> "Receiving…"
+                            else -> "Listening…"
+                        },
+                    )
+                }
+            }
+            .launchIn(viewModelScope)
     }
 
     // ── Channel ──────────────────────────────────────────────────────────────

@@ -42,6 +42,7 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
 
     <!-- POST_NOTIFICATIONS — required on Android 13+ for the foreground notification -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
@@ -65,7 +66,7 @@
         <service
             android:name=".data.RadioForegroundService"
             android:exported="false"
-            android:foregroundServiceType="microphone|connectedDevice" />
+            android:foregroundServiceType="microphone|connectedDevice|dataSync" />
 
     </application>
 

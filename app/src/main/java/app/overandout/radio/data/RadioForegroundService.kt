@@ -1,12 +1,16 @@
 package app.overandout.radio.data
 
+import android.Manifest
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.content.pm.ServiceInfo
 import android.os.Binder
+import android.os.Build
 import android.os.IBinder
 import android.os.PowerManager
 import android.util.Log
@@ -72,12 +76,17 @@ class RadioForegroundService : Service() {
     lateinit var sessionLogRepository: SessionLogRepository
         private set
 
-    private val localDeviceId: String by lazy {
+    /**
+     * Single device identity shared by the audio pipeline (AUDIO srcId),
+     * peer heartbeats (PING srcId) and peer-list filtering.  Generated once
+     * per service instance so all wire traffic correlates correctly.
+     */
+    val deviceId: String =
         UUID.randomUUID().toString().take(8).uppercase(Locale.ROOT)
-    }
 
     private var wakeLock: PowerManager.WakeLock? = null
     private var activeChannel = 1
+    private var started = false
 
     // ── Service lifecycle ──────────────────────────────────────────────────
 
@@ -87,13 +96,13 @@ class RadioForegroundService : Service() {
 
         createNotificationChannel()
 
-        transportManager     = TransportManager(applicationContext)
+        transportManager     = TransportManager(applicationContext, localDeviceId = deviceId)
         sessionLogRepository = SessionLogRepository()
-        peerRepository       = PeerRepository(transportManager, sessionLogRepository)
+        peerRepository       = PeerRepository(transportManager, sessionLogRepository, deviceId)
 
         audioPipeline = AudioPipeline(
             transport    = transportManager,
-            localDeviceId = localDeviceId,
+            localDeviceId = deviceId,
             onTxEvent    = { durationMs -> sessionLogRepository.logTx(activeChannel, durationMs) },
             onRxEvent    = { srcId       -> sessionLogRepository.logRx(activeChannel, srcId)     },
         )
@@ -112,11 +121,15 @@ class RadioForegroundService : Service() {
             ACTION_PTT_UP     -> audioPipeline.stopTransmit()
             ACTION_STOP_SERVICE -> stopSelf()
             else -> {
-                // First start: kick off everything
-                startForeground(NOTIFICATION_ID, buildNotification("Listening…"))
-                transportManager.start()
-                audioPipeline.startPlayback()
-                observeStats()
+                // First start: kick off everything (guarded — START_STICKY
+                // restarts and re-binds must not double-start the pipeline)
+                if (!started) {
+                    started = true
+                    startForegroundCompat()
+                    transportManager.start()
+                    audioPipeline.startPlayback()
+                    observeStats()
+                }
             }
         }
         return START_STICKY   // restart if killed
@@ -141,6 +154,7 @@ class RadioForegroundService : Service() {
     fun setChannel(channel: Int) {
         activeChannel = channel
         audioPipeline.setChannel(channel)
+        peerRepository.channel = channel
     }
 
     // ── Notification ───────────────────────────────────────────────────────
@@ -184,6 +198,35 @@ class RadioForegroundService : Service() {
     private fun updateNotification(status: String) {
         val nm = getSystemService(NotificationManager::class.java)
         nm.notify(NOTIFICATION_ID, buildNotification(status))
+    }
+
+    /**
+     * Promotes the service to foreground with the most specific FGS type the
+     * granted permissions allow.  Falls back to dataSync so a denied
+     * RECORD_AUDIO/BLUETOOTH_CONNECT cannot crash startForeground().
+     */
+    private fun startForegroundCompat() {
+        val notification = buildNotification("Listening…")
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            startForeground(NOTIFICATION_ID, notification, foregroundServiceType())
+        } else {
+            startForeground(NOTIFICATION_ID, notification)
+        }
+    }
+
+    private fun foregroundServiceType(): Int {
+        fun granted(permission: String) =
+            checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED
+        val mic = granted(Manifest.permission.RECORD_AUDIO)
+        val bt  = Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
+                  granted(Manifest.permission.BLUETOOTH_CONNECT)
+        return when {
+            mic && bt -> ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE or
+                        ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE
+            mic       -> ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
+            bt        -> ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE
+            else      -> ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
+        }
     }
 
     private fun observeStats() {
