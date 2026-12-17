@@ -22,15 +22,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.overandout.radio.R
-import app.overandout.radio.ui.theme.BorderMid
-import app.overandout.radio.ui.theme.SurfaceRaised
 import app.overandout.radio.ui.theme.TextPrimary
 import app.overandout.radio.ui.theme.TextSecondary
 
 // Chassis dark recessed background for the selector bar
-private val ChassisDark   = Color(0xFF1A1A1A)
-private val ButtonFace    = Color(0xFF2E2E2E)
-private val ButtonBorder  = Color(0xFF484848)
+private val ChassisDark = Color(0xFF1A1A1A)
+private val ButtonFace = Color(0xFF2E2E2E)
+private val ButtonBorder = Color(0xFF484848)
 
 /**
  * Channel selector row matching the reference image:
@@ -50,52 +48,54 @@ fun ChannelSelector(
     modifier: Modifier = Modifier,
 ) {
     Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .background(ChassisDark, RoundedCornerShape(10.dp))
-            .border(1.dp, ButtonBorder, RoundedCornerShape(10.dp))
-            .padding(horizontal = 10.dp, vertical = 8.dp),
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .background(ChassisDark, RoundedCornerShape(10.dp))
+                .border(1.dp, ButtonBorder, RoundedCornerShape(10.dp))
+                .padding(horizontal = 10.dp, vertical = 8.dp),
     ) {
         Row(
-            modifier              = Modifier.fillMaxWidth(),
-            verticalAlignment     = Alignment.CenterVertically,
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
             // Left arrow pill
             SelectorArrowButton(
-                iconRes     = R.drawable.ic_arrow_left,
+                iconRes = R.drawable.ic_arrow_left,
                 description = "Previous channel",
-                onClick     = onDecrement,
+                onClick = onDecrement,
             )
 
             // Centre channel label pill
             Box(
-                modifier = Modifier
-                    .background(ButtonFace, RoundedCornerShape(8.dp))
-                    .border(1.dp, ButtonBorder, RoundedCornerShape(8.dp))
-                    .padding(horizontal = 24.dp, vertical = 10.dp),
+                modifier =
+                    Modifier
+                        .background(ButtonFace, RoundedCornerShape(8.dp))
+                        .border(1.dp, ButtonBorder, RoundedCornerShape(8.dp))
+                        .padding(horizontal = 24.dp, vertical = 10.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        text       = "Channel %02d".format(channel),
-                        fontSize   = 16.sp,
+                        text = "Channel %02d".format(channel),
+                        fontSize = 16.sp,
                         fontWeight = FontWeight.SemiBold,
-                        color      = TextPrimary,
+                        color = TextPrimary,
                     )
                     Text(
-                        text     = "  ▾",
+                        text = "  ▾",
                         fontSize = 14.sp,
-                        color    = TextSecondary,
+                        color = TextSecondary,
                     )
                 }
             }
 
             // Right arrow pill
             SelectorArrowButton(
-                iconRes     = R.drawable.ic_arrow_right,
+                iconRes = R.drawable.ic_arrow_right,
                 description = "Next channel",
-                onClick     = onIncrement,
+                onClick = onIncrement,
             )
         }
     }
@@ -108,18 +108,19 @@ private fun SelectorArrowButton(
     onClick: () -> Unit,
 ) {
     Box(
-        modifier = Modifier
-            .size(width = 56.dp, height = 44.dp)
-            .background(ButtonFace, RoundedCornerShape(8.dp))
-            .border(1.dp, ButtonBorder, RoundedCornerShape(8.dp))
-            .clickable(onClick = onClick),
+        modifier =
+            Modifier
+                .size(width = 56.dp, height = 44.dp)
+                .background(ButtonFace, RoundedCornerShape(8.dp))
+                .border(1.dp, ButtonBorder, RoundedCornerShape(8.dp))
+                .clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         Icon(
-            painter            = painterResource(iconRes),
+            painter = painterResource(iconRes),
             contentDescription = description,
-            tint               = TextPrimary,
-            modifier           = Modifier.size(22.dp),
+            tint = TextPrimary,
+            modifier = Modifier.size(22.dp),
         )
     }
 }

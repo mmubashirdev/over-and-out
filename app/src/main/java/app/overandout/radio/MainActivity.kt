@@ -24,6 +24,7 @@ import app.overandout.radio.ui.screens.radio.RadioMainViewModel
 import app.overandout.radio.ui.screens.sessionlog.SessionLogViewModel
 import app.overandout.radio.ui.screens.settings.SettingsViewModel
 import app.overandout.radio.ui.theme.OverAndOutTheme
+
 /**
  * Single-activity host.
  *
@@ -34,56 +35,64 @@ import app.overandout.radio.ui.theme.OverAndOutTheme
  *   4. Set content with [AppScaffold].
  */
 class MainActivity : ComponentActivity() {
-
     // ViewModels — created here so they survive configuration changes
-    private val radioVm:       RadioMainViewModel   by viewModels()
-    private val peersVm:       PeersViewModel       by viewModels()
-    private val mapVm:         SquadMapViewModel    by viewModels()
-    private val sessionLogVm:  SessionLogViewModel  by viewModels()
+    private val radioVm: RadioMainViewModel by viewModels()
+    private val peersVm: PeersViewModel by viewModels()
+    private val mapVm: SquadMapViewModel by viewModels()
+    private val sessionLogVm: SessionLogViewModel by viewModels()
     private val diagnosticsVm: DiagnosticsViewModel by viewModels()
-    private val settingsVm:     SettingsViewModel     by viewModels()
+    private val settingsVm: SettingsViewModel by viewModels()
 
     private var radioService: RadioForegroundService? = null
     private var serviceBound = false
 
-    private val serviceConnection = object : ServiceConnection {
-        override fun onServiceConnected(name: ComponentName, binder: IBinder) {
-            val service = (binder as RadioForegroundService.RadioBinder).service
-            radioService = service
-            serviceBound = true
-            // Wire all ViewModels to live data from the service
-            radioVm.attachService(service)
-            peersVm.attachService(service)
-            mapVm.attachService(service)
-            sessionLogVm.attachService(service)
-            diagnosticsVm.attachService(service)
-            settingsVm.attachService(service)
-        }
+    private val serviceConnection =
+        object : ServiceConnection {
+            override fun onServiceConnected(
+                name: ComponentName,
+                binder: IBinder,
+            ) {
+                val service = (binder as RadioForegroundService.RadioBinder).service
+                radioService = service
+                serviceBound = true
+                // Wire all ViewModels to live data from the service
+                radioVm.attachService(service)
+                peersVm.attachService(service)
+                mapVm.attachService(service)
+                sessionLogVm.attachService(service)
+                diagnosticsVm.attachService(service)
+                settingsVm.attachService(service)
+            }
 
-        override fun onServiceDisconnected(name: ComponentName) {
-            radioService = null
-            serviceBound = false
+            override fun onServiceDisconnected(name: ComponentName) {
+                radioService = null
+                serviceBound = false
+            }
         }
-    }
 
     // Permissions needed at runtime
-    private val requiredPermissions = buildList {
-        add(Manifest.permission.RECORD_AUDIO)
-        add(Manifest.permission.ACCESS_FINE_LOCATION)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            add(Manifest.permission.BLUETOOTH_SCAN)
-            add(Manifest.permission.BLUETOOTH_CONNECT)
-            add(Manifest.permission.BLUETOOTH_ADVERTISE)
+    private val requiredPermissions =
+        buildList {
+            add(Manifest.permission.RECORD_AUDIO)
+            add(Manifest.permission.ACCESS_FINE_LOCATION)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                add(Manifest.permission.BLUETOOTH_SCAN)
+                add(Manifest.permission.BLUETOOTH_CONNECT)
+                add(Manifest.permission.BLUETOOTH_ADVERTISE)
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                add(Manifest.permission.POST_NOTIFICATIONS)
+                add(Manifest.permission.NEARBY_WIFI_DEVICES)
+            }
         }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            add(Manifest.permission.POST_NOTIFICATIONS)
-            add(Manifest.permission.NEARBY_WIFI_DEVICES)
-        }
-    }
 
-    private val permissionLauncher = registerForActivityResult(
-        ActivityResultContracts.RequestMultiplePermissions()
-    ) { /* Start service regardless — missing perms degrade gracefully */ startRadioService() }
+    private val permissionLauncher =
+        registerForActivityResult(
+            ActivityResultContracts.RequestMultiplePermissions(),
+        ) {
+            // Start service regardless — missing perms degrade gracefully
+            startRadioService()
+        }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -105,11 +114,15 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun requestPermissionsIfNeeded() {
-        val missing = requiredPermissions.filter {
-            ContextCompat.checkSelfPermission(this, it) != PackageManager.PERMISSION_GRANTED
+        val missing =
+            requiredPermissions.filter {
+                ContextCompat.checkSelfPermission(this, it) != PackageManager.PERMISSION_GRANTED
+            }
+        if (missing.isEmpty()) {
+            startRadioService()
+        } else {
+            permissionLauncher.launch(missing.toTypedArray())
         }
-        if (missing.isEmpty()) startRadioService()
-        else permissionLauncher.launch(missing.toTypedArray())
     }
 
     private fun startRadioService() {

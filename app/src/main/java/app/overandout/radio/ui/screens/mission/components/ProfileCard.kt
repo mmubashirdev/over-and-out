@@ -41,16 +41,17 @@ fun ProfileCard(
     onSelect: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val borderColor     = if (isSelected) GreenPrimary else Color.Transparent
+    val borderColor = if (isSelected) GreenPrimary else Color.Transparent
     val backgroundColor = if (isSelected) GreenPrimary.copy(alpha = 0.08f) else SurfacePanel
 
     Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .background(backgroundColor, RoundedCornerShape(10.dp))
-            .border(1.5.dp, borderColor, RoundedCornerShape(10.dp))
-            .clickable(onClick = onSelect)
-            .padding(horizontal = 16.dp, vertical = 14.dp),
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .background(backgroundColor, RoundedCornerShape(10.dp))
+                .border(1.5.dp, borderColor, RoundedCornerShape(10.dp))
+                .clickable(onClick = onSelect)
+                .padding(horizontal = 16.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         // Avatar placeholder
@@ -61,15 +62,15 @@ fun ProfileCard(
         // Name + description
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                text       = profile.name,
+                text = profile.name,
                 fontWeight = FontWeight.SemiBold,
-                fontSize   = 15.sp,
-                color      = if (isSelected) GreenPrimary else TextPrimary,
+                fontSize = 15.sp,
+                color = if (isSelected) GreenPrimary else TextPrimary,
             )
             Text(
-                text     = profile.description,
+                text = profile.description,
                 fontSize = 12.sp,
-                color    = TextSecondary,
+                color = TextSecondary,
             )
         }
 
@@ -79,20 +80,23 @@ fun ProfileCard(
 }
 
 @Composable
-private fun ProfileAvatar(name: String, isSelected: Boolean) {
+private fun ProfileAvatar(
+    name: String,
+    isSelected: Boolean,
+) {
     Box(
-        modifier         = Modifier
-            .size(42.dp)
-            .background(
-                if (isSelected) GreenPrimary.copy(alpha = 0.15f) else SurfaceRaised,
-                CircleShape,
-            )
-            .border(1.dp, if (isSelected) GreenPrimary else Color.Transparent, CircleShape),
+        modifier =
+            Modifier
+                .size(42.dp)
+                .background(
+                    if (isSelected) GreenPrimary.copy(alpha = 0.15f) else SurfaceRaised,
+                    CircleShape,
+                ).border(1.dp, if (isSelected) GreenPrimary else Color.Transparent, CircleShape),
         contentAlignment = Alignment.Center,
     ) {
         Text(
-            text     = name.take(1),
-            color    = if (isSelected) GreenPrimary else TextSecondary,
+            text = name.take(1),
+            color = if (isSelected) GreenPrimary else TextSecondary,
             fontSize = 16.sp,
             fontWeight = FontWeight.Bold,
         )
@@ -102,16 +106,18 @@ private fun ProfileAvatar(name: String, isSelected: Boolean) {
 @Composable
 private fun RadioIndicator(isSelected: Boolean) {
     Box(
-        modifier         = Modifier
-            .size(22.dp)
-            .border(2.dp, if (isSelected) GreenPrimary else TextSecondary, CircleShape),
+        modifier =
+            Modifier
+                .size(22.dp)
+                .border(2.dp, if (isSelected) GreenPrimary else TextSecondary, CircleShape),
         contentAlignment = Alignment.Center,
     ) {
         if (isSelected) {
             Box(
-                modifier = Modifier
-                    .size(12.dp)
-                    .background(GreenPrimary, CircleShape),
+                modifier =
+                    Modifier
+                        .size(12.dp)
+                        .background(GreenPrimary, CircleShape),
             )
         }
     }

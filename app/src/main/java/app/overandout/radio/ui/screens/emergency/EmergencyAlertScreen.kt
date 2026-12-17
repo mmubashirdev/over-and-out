@@ -1,6 +1,5 @@
 package app.overandout.radio.ui.screens.emergency
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -61,60 +60,64 @@ fun EmergencyAlertScreen(
     }
 
     Box(
-        modifier = Modifier
-            .fillMaxSize()
-            // Gradient background — center computed from actual canvas dimensions
-            .drawBehind {
-                val gradientBrush = Brush.radialGradient(
-                    colors  = listOf(AlertRedDark, AlertRedSurface, Black),
-                    // Use real pixel centre of the canvas, not a fixed offset
-                    center  = Offset(size.width * 0.5f, size.height * 0.3f),
-                    radius  = size.width.coerceAtLeast(size.height) * 0.9f,
-                )
-                drawRect(brush = gradientBrush)
-            },
+        modifier =
+            Modifier
+                .fillMaxSize()
+                // Gradient background — center computed from actual canvas dimensions
+                .drawBehind {
+                    val gradientBrush =
+                        Brush.radialGradient(
+                            colors = listOf(AlertRedDark, AlertRedSurface, Black),
+                            // Use real pixel centre of the canvas, not a fixed offset
+                            center = Offset(size.width * 0.5f, size.height * 0.3f),
+                            radius = size.width.coerceAtLeast(size.height) * 0.9f,
+                        )
+                    drawRect(brush = gradientBrush)
+                },
     ) {
         // Hazard-stripe top banner only (not full screen)
         HazardBanner(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(40.dp)
-                .align(Alignment.TopCenter),
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .height(40.dp)
+                    .align(Alignment.TopCenter),
         )
 
         // Main content centred in the screen
         Column(
-            modifier            = Modifier
-                .fillMaxSize()
-                .padding(horizontal = 32.dp),
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 32.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {
             // Warning icon
             Icon(
-                painter            = painterResource(R.drawable.ic_warning),
+                painter = painterResource(R.drawable.ic_warning),
                 contentDescription = "Warning",
-                tint               = AlertRed,
-                modifier           = Modifier.size(72.dp),
+                tint = AlertRed,
+                modifier = Modifier.size(72.dp),
             )
 
             Spacer(Modifier.height(24.dp))
 
             Text(
-                text          = "EMERGENCY ALERT",
-                fontSize      = 28.sp,
-                fontWeight    = FontWeight.ExtraBold,
-                color         = AlertRed,
+                text = "EMERGENCY ALERT",
+                fontSize = 28.sp,
+                fontWeight = FontWeight.ExtraBold,
+                color = AlertRed,
                 letterSpacing = 2.sp,
-                textAlign     = TextAlign.Center,
+                textAlign = TextAlign.Center,
             )
 
             Spacer(Modifier.height(8.dp))
 
             Text(
-                text      = "Broadcasting on CH %02d…".format(state.broadcastChannel),
-                fontSize  = 15.sp,
-                color     = White.copy(alpha = 0.8f),
+                text = "Broadcasting on CH %02d…".format(state.broadcastChannel),
+                fontSize = 15.sp,
+                color = White.copy(alpha = 0.8f),
                 textAlign = TextAlign.Center,
             )
 
@@ -122,27 +125,28 @@ fun EmergencyAlertScreen(
 
             CountdownRing(
                 secondsRemaining = state.countdownSeconds,
-                totalSeconds     = 30,
+                totalSeconds = 30,
             )
 
             Spacer(Modifier.height(48.dp))
 
             Button(
-                onClick  = {
+                onClick = {
                     viewModel.cancelAlert()
                     onCancelAlert()
                 },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(52.dp),
-                shape    = RoundedCornerShape(12.dp),
-                colors   = ButtonDefaults.buttonColors(containerColor = AlertRedDark),
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .height(52.dp),
+                shape = RoundedCornerShape(12.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = AlertRedDark),
             ) {
                 Text(
                     "✕  Cancel Alert",
                     fontWeight = FontWeight.Bold,
-                    fontSize   = 15.sp,
-                    color      = White,
+                    fontSize = 15.sp,
+                    color = White,
                 )
             }
         }
@@ -157,20 +161,20 @@ fun EmergencyAlertScreen(
 @Composable
 private fun HazardBanner(modifier: Modifier = Modifier) {
     Box(
-        modifier = modifier.drawBehind { drawHazardStripes() }
+        modifier = modifier.drawBehind { drawHazardStripes() },
     )
 }
 
 private fun DrawScope.drawHazardStripes() {
     val stripeW = 24.dp.toPx()
-    val h       = size.height
-    val w       = size.width
-    var x = -h  // start off-screen to allow diagonal clipping
+    val h = size.height
+    val w = size.width
+    var x = -h // start off-screen to allow diagonal clipping
     while (x < w + h) {
         drawRect(
-            color   = AlertRed.copy(alpha = 0.4f),
+            color = AlertRed.copy(alpha = 0.4f),
             topLeft = Offset(x, 0f),
-            size    = Size(stripeW, h),
+            size = Size(stripeW, h),
         )
         x += stripeW * 2
     }

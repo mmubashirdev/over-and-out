@@ -6,7 +6,6 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 class PacketCodecTest {
-
     private fun minimalPacket(
         id: String = "ABCD1234",
         srcId: String = "SRC00001",
@@ -15,8 +14,15 @@ class PacketCodecTest {
         type: PacketType = PacketType.PING,
         ttl: Int = Packet.DEFAULT_TTL,
         payload: ByteArray = ByteArray(0),
-    ) = Packet(id = id, srcId = srcId, seqNo = seqNo, channel = channel,
-               type = type, ttl = ttl, payload = payload)
+    ) = Packet(
+        id = id,
+        srcId = srcId,
+        seqNo = seqNo,
+        channel = channel,
+        type = type,
+        ttl = ttl,
+        payload = payload,
+    )
 
     // ── Round-trip ──────────────────────────────────────────────────────────
 
@@ -24,12 +30,12 @@ class PacketCodecTest {
     fun `encode then decode returns equivalent packet`() {
         val original = minimalPacket()
         val decoded = PacketCodec.decode(PacketCodec.encode(original))!!
-        assertEquals(original.id,      decoded.id)
-        assertEquals(original.srcId,   decoded.srcId)
-        assertEquals(original.seqNo,   decoded.seqNo)
+        assertEquals(original.id, decoded.id)
+        assertEquals(original.srcId, decoded.srcId)
+        assertEquals(original.seqNo, decoded.seqNo)
         assertEquals(original.channel, decoded.channel)
-        assertEquals(original.type,    decoded.type)
-        assertEquals(original.ttl,     decoded.ttl)
+        assertEquals(original.type, decoded.type)
+        assertEquals(original.ttl, decoded.ttl)
     }
 
     @Test
@@ -116,14 +122,14 @@ class PacketCodecTest {
     @Test
     fun `decode returns null when magic bytes are wrong`() {
         val bytes = PacketCodec.encode(minimalPacket())
-        bytes[0] = 0x00  // corrupt magic
+        bytes[0] = 0x00 // corrupt magic
         assertNull(PacketCodec.decode(bytes))
     }
 
     @Test
     fun `decode returns null when version byte is wrong`() {
         val bytes = PacketCodec.encode(minimalPacket())
-        bytes[2] = 0xFF.toByte()  // corrupt version
+        bytes[2] = 0xFF.toByte() // corrupt version
         assertNull(PacketCodec.decode(bytes))
     }
 

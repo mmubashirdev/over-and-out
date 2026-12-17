@@ -6,16 +6,16 @@ plugins {
 }
 
 android {
-    namespace         = "app.overandout.radio"
-    compileSdk        = 36
+    namespace = "app.overandout.radio"
+    compileSdk = 36
     buildToolsVersion = "37.0.0"
 
     defaultConfig {
         applicationId = "app.overandout.radio"
-        minSdk        = 26
-        targetSdk     = 36
-        versionCode   = 1
-        versionName   = "1.0"
+        minSdk = 26
+        targetSdk = 36
+        versionCode = 1
+        versionName = "1.0"
     }
 
     compileOptions {

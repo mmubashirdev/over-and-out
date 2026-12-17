@@ -12,16 +12,12 @@ import kotlinx.coroutines.flow.update
  * transport layer in the next phase.
  */
 class MissionProfilesViewModel : ViewModel() {
-
     private val _uiState = MutableStateFlow(MissionProfilesUiState())
     val uiState: StateFlow<MissionProfilesUiState> = _uiState.asStateFlow()
 
-    fun selectProfile(profileId: String) =
-        _uiState.update { it.copy(selectedProfileId = profileId) }
+    fun selectProfile(profileId: String) = _uiState.update { it.copy(selectedProfileId = profileId) }
 
-    fun toggleFeaturesExpanded() =
-        _uiState.update { it.copy(featuresExpanded = !it.featuresExpanded) }
+    fun toggleFeaturesExpanded() = _uiState.update { it.copy(featuresExpanded = !it.featuresExpanded) }
 
-    fun applyProfile(): String =
-        _uiState.value.selectedProfileId   // returns ID; caller navigates or shows confirmation
+    fun applyProfile(): String = _uiState.value.selectedProfileId // returns ID; caller navigates or shows confirmation
 }

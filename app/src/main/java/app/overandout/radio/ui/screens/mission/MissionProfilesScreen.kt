@@ -62,26 +62,27 @@ fun MissionProfilesScreen(
 
     Scaffold(
         containerColor = Background,
-        topBar         = {
+        topBar = {
             OooTopBar(title = "Mission Profiles", onNavigateUp = onNavigateUp)
         },
     ) { innerPadding ->
         Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(Background)
-                .padding(innerPadding)
-                .padding(horizontal = 16.dp)
-                .verticalScroll(rememberScrollState()),
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .background(Background)
+                    .padding(innerPadding)
+                    .padding(horizontal = 16.dp)
+                    .verticalScroll(rememberScrollState()),
         ) {
             Spacer(Modifier.height(8.dp))
 
             // ── Profile cards ─────────────────────────────────────────────
             state.profiles.forEach { profile ->
                 ProfileCard(
-                    profile    = profile,
+                    profile = profile,
                     isSelected = profile.id == state.selectedProfileId,
-                    onSelect   = { viewModel.selectProfile(profile.id) },
+                    onSelect = { viewModel.selectProfile(profile.id) },
                 )
                 Spacer(Modifier.height(8.dp))
             }
@@ -91,9 +92,9 @@ fun MissionProfilesScreen(
             // ── Profile Features collapsible section ──────────────────────
             if (selectedProfile != null) {
                 ProfileFeaturesSection(
-                    features  = selectedProfile.features,
-                    expanded  = state.featuresExpanded,
-                    onToggle  = viewModel::toggleFeaturesExpanded,
+                    features = selectedProfile.features,
+                    expanded = state.featuresExpanded,
+                    onToggle = viewModel::toggleFeaturesExpanded,
                 )
             }
 
@@ -101,21 +102,22 @@ fun MissionProfilesScreen(
 
             // ── Apply Profile button ──────────────────────────────────────
             Button(
-                onClick  = {
+                onClick = {
                     viewModel.applyProfile()
                     onNavigateUp()
                 },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(52.dp),
-                shape    = RoundedCornerShape(12.dp),
-                colors   = ButtonDefaults.buttonColors(containerColor = GreenPrimary),
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .height(52.dp),
+                shape = RoundedCornerShape(12.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = GreenPrimary),
             ) {
                 Text(
                     "✓  Apply Profile",
                     fontWeight = FontWeight.ExtraBold,
-                    fontSize   = 15.sp,
-                    color      = app.overandout.radio.ui.theme.Black,
+                    fontSize = 15.sp,
+                    color = app.overandout.radio.ui.theme.Black,
                 )
             }
 
@@ -131,36 +133,37 @@ private fun ProfileFeaturesSection(
     onToggle: () -> Unit,
 ) {
     Surface(
-        modifier  = Modifier.fillMaxWidth(),
-        color     = SurfacePanel,
-        shape     = RoundedCornerShape(10.dp),
+        modifier = Modifier.fillMaxWidth(),
+        color = SurfacePanel,
+        shape = RoundedCornerShape(10.dp),
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
             // Header row (clickable to collapse)
             Row(
-                modifier              = Modifier
-                    .fillMaxWidth()
-                    .clickable(onClick = onToggle),
-                verticalAlignment     = Alignment.CenterVertically,
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .clickable(onClick = onToggle),
+                verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(
                         painterResource(R.drawable.ic_headphones),
                         contentDescription = null,
-                        tint               = TextSecondary,
-                        modifier           = Modifier.size(18.dp),
+                        tint = TextSecondary,
+                        modifier = Modifier.size(18.dp),
                     )
                     Spacer(Modifier.width(8.dp))
                     Text(
                         "Profile Features",
                         fontWeight = FontWeight.SemiBold,
-                        color      = TextPrimary,
-                        fontSize   = 14.sp,
+                        color = TextPrimary,
+                        fontSize = 14.sp,
                     )
                 }
                 Text(
-                    text  = if (expanded) "∧" else "∨",
+                    text = if (expanded) "∧" else "∨",
                     color = TextSecondary,
                     fontSize = 14.sp,
                 )
@@ -172,7 +175,7 @@ private fun ProfileFeaturesSection(
                     features.forEach { feature ->
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            modifier          = Modifier.padding(vertical = 4.dp),
+                            modifier = Modifier.padding(vertical = 4.dp),
                         ) {
                             Text("✓", color = GreenPrimary, fontWeight = FontWeight.Bold, fontSize = 14.sp)
                             Spacer(Modifier.width(10.dp))

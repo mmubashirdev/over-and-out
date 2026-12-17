@@ -5,16 +5,13 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -63,11 +60,11 @@ fun SessionLogScreen(
 
     Scaffold(
         containerColor = Background,
-        topBar         = {
+        topBar = {
             OooTopBar(
-                title        = "Session Log",
+                title = "Session Log",
                 onNavigateUp = onNavigateUp,
-                actions      = {
+                actions = {
                     IconButton(onClick = viewModel::clearLog) {
                         Icon(
                             painterResource(R.drawable.ic_delete),
@@ -80,10 +77,11 @@ fun SessionLogScreen(
         },
     ) { innerPadding ->
         Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(Background)
-                .padding(innerPadding),
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .background(Background)
+                    .padding(innerPadding),
         ) {
             // ── Filter tabs ───────────────────────────────────────────────
             LogFilterTabRow(
@@ -112,15 +110,15 @@ private fun LogFilterTabRow(
 
     ScrollableTabRow(
         selectedTabIndex = selectedIndex,
-        containerColor   = Background,
-        contentColor     = GreenPrimary,
-        edgePadding      = 16.dp,
-        indicator        = { tabPositions ->
+        containerColor = Background,
+        contentColor = GreenPrimary,
+        edgePadding = 16.dp,
+        indicator = { tabPositions ->
             Box(
                 Modifier
                     .tabIndicatorOffset(tabPositions[selectedIndex])
                     .height(2.dp)
-                    .background(GreenPrimary)
+                    .background(GreenPrimary),
             )
         },
         divider = {},
@@ -128,11 +126,11 @@ private fun LogFilterTabRow(
         filters.forEachIndexed { index, filter ->
             Tab(
                 selected = index == selectedIndex,
-                onClick  = { onFilterSelected(filter) },
-                text     = {
+                onClick = { onFilterSelected(filter) },
+                text = {
                     Text(
-                        text       = filter.label,
-                        color      = if (index == selectedIndex) GreenPrimary else TextSecondary,
+                        text = filter.label,
+                        color = if (index == selectedIndex) GreenPrimary else TextSecondary,
                         fontWeight = if (index == selectedIndex) FontWeight.Bold else FontWeight.Normal,
                     )
                 },
@@ -143,56 +141,60 @@ private fun LogFilterTabRow(
 
 @Composable
 private fun LogEntryRow(entry: LogEntry) {
-    val isAlert   = entry.direction == LogDirection.ALERT
-    val iconRes   = when (entry.direction) {
-        LogDirection.TRANSMIT -> R.drawable.ic_arrow_up
-        LogDirection.RECEIVE  -> R.drawable.ic_arrow_down
-        LogDirection.ALERT    -> R.drawable.ic_warning
-    }
-    val iconColor = when (entry.direction) {
-        LogDirection.TRANSMIT -> GreenPrimary
-        LogDirection.RECEIVE  -> PeerBlue
-        LogDirection.ALERT    -> AlertRed
-    }
+    val isAlert = entry.direction == LogDirection.ALERT
+    val iconRes =
+        when (entry.direction) {
+            LogDirection.TRANSMIT -> R.drawable.ic_arrow_up
+            LogDirection.RECEIVE -> R.drawable.ic_arrow_down
+            LogDirection.ALERT -> R.drawable.ic_warning
+        }
+    val iconColor =
+        when (entry.direction) {
+            LogDirection.TRANSMIT -> GreenPrimary
+            LogDirection.RECEIVE -> PeerBlue
+            LogDirection.ALERT -> AlertRed
+        }
     val textColor = if (isAlert) AlertRed else TextPrimary
 
     Row(
-        modifier              = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalAlignment     = Alignment.CenterVertically,
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         // Direction icon
         Icon(
             painterResource(iconRes),
             contentDescription = null,
-            tint               = iconColor,
-            modifier           = Modifier.size(24.dp),
+            tint = iconColor,
+            modifier = Modifier.size(24.dp),
         )
 
         // Label, channel, time, duration
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                text       = entry.label ?: when (entry.direction) {
-                    LogDirection.TRANSMIT -> "Transmit • CH %02d".format(entry.channel)
-                    LogDirection.RECEIVE  -> "Receive • CH %02d".format(entry.channel)
-                    LogDirection.ALERT    -> "Emergency Alert"
-                },
+                text =
+                    entry.label ?: when (entry.direction) {
+                        LogDirection.TRANSMIT -> "Transmit • CH %02d".format(entry.channel)
+                        LogDirection.RECEIVE -> "Receive • CH %02d".format(entry.channel)
+                        LogDirection.ALERT -> "Emergency Alert"
+                    },
                 fontWeight = FontWeight.SemiBold,
-                color      = textColor,
-                fontSize   = 14.sp,
+                color = textColor,
+                fontSize = 14.sp,
             )
             if (!isAlert) {
                 Text(
-                    text     = "${entry.timeAgo} • %.1fs".format(entry.durationSeconds),
-                    color    = TextSecondary,
+                    text = "${entry.timeAgo} • %.1fs".format(entry.durationSeconds),
+                    color = TextSecondary,
                     fontSize = 12.sp,
                 )
             } else {
                 Text(
-                    text     = "${entry.timeAgo} • CH %02d".format(entry.channel),
-                    color    = AlertRed.copy(alpha = 0.8f),
+                    text = "${entry.timeAgo} • CH %02d".format(entry.channel),
+                    color = AlertRed.copy(alpha = 0.8f),
                     fontSize = 12.sp,
                 )
             }

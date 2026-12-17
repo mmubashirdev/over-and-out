@@ -26,9 +26,9 @@ import app.overandout.radio.ui.theme.TextPrimary
 import app.overandout.radio.ui.theme.TextSecondary
 
 // Tactile button colours matching the reference dark chassis
-private val ButtonFace     = Color(0xFF252525)
-private val ButtonBorder   = Color(0xFF404040)
-private val ButtonBorderHi = Color(0xFF606060)   // top highlight edge
+private val ButtonFace = Color(0xFF252525)
+private val ButtonBorder = Color(0xFF404040)
+private val ButtonBorderHi = Color(0xFF606060) // top highlight edge
 
 /**
  * Square tactile control button matching the reference image.
@@ -48,32 +48,33 @@ fun RadioControlButton(
     active: Boolean = false,
 ) {
     val borderColor = if (active) GreenPrimary else ButtonBorder
-    val iconTint    = if (active) GreenPrimary else TextSecondary
-    val labelColor  = if (active) GreenPrimary else TextPrimary
+    val iconTint = if (active) GreenPrimary else TextSecondary
+    val labelColor = if (active) GreenPrimary else TextPrimary
 
     Column(
-        modifier = modifier
-            .size(72.dp)
-            .shadow(4.dp, RoundedCornerShape(10.dp))
-            .background(ButtonFace, RoundedCornerShape(10.dp))
-            .border(1.dp, borderColor, RoundedCornerShape(10.dp))
-            .clickable(onClick = onClick)
-            .padding(vertical = 8.dp, horizontal = 6.dp),
+        modifier =
+            modifier
+                .size(72.dp)
+                .shadow(4.dp, RoundedCornerShape(10.dp))
+                .background(ButtonFace, RoundedCornerShape(10.dp))
+                .border(1.dp, borderColor, RoundedCornerShape(10.dp))
+                .clickable(onClick = onClick)
+                .padding(vertical = 8.dp, horizontal = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
         Icon(
-            painter            = icon,
+            painter = icon,
             contentDescription = label,
-            tint               = iconTint,
-            modifier           = Modifier.size(26.dp),
+            tint = iconTint,
+            modifier = Modifier.size(26.dp),
         )
         Spacer(Modifier.height(4.dp))
         Text(
-            text       = label,
-            fontSize   = 11.sp,
+            text = label,
+            fontSize = 11.sp,
             fontWeight = FontWeight.Medium,
-            color      = labelColor,
+            color = labelColor,
         )
     }
 }

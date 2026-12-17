@@ -1,7 +1,6 @@
 package app.overandout.radio.ui.screens.peers
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -17,8 +16,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Scaffold
@@ -62,24 +61,23 @@ import app.overandout.radio.ui.theme.TextSecondary
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun PeersScreen(
-    viewModel: PeersViewModel = viewModel(),
-) {
+fun PeersScreen(viewModel: PeersViewModel = viewModel()) {
     val state by viewModel.uiState.collectAsState()
 
     Scaffold(
         containerColor = Background,
-        topBar         = { PeersTopBar() },
+        topBar = { PeersTopBar() },
     ) { innerPadding ->
         Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(Background)
-                .padding(innerPadding),
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .background(Background)
+                    .padding(innerPadding),
         ) {
             // ── Tab row ───────────────────────────────────────────────────
             PeersTabRow(
-                selectedTab   = state.selectedTab,
+                selectedTab = state.selectedTab,
                 onTabSelected = viewModel::selectTab,
             )
 
@@ -88,7 +86,7 @@ fun PeersScreen(
                 // Online Members header
                 item {
                     SectionHeader(
-                        icon  = R.drawable.ic_nav_peers,
+                        icon = R.drawable.ic_nav_peers,
                         label = "Online Members (${state.onlineMembers.size})",
                     )
                 }
@@ -101,7 +99,7 @@ fun PeersScreen(
                 item {
                     Spacer(Modifier.height(8.dp))
                     SectionHeader(
-                        icon  = null,
+                        icon = null,
                         label = "Last Seen",
                     )
                 }
@@ -113,25 +111,26 @@ fun PeersScreen(
 
             // ── Radio Check button ────────────────────────────────────────
             Button(
-                onClick  = viewModel::triggerRadioCheck,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(16.dp),
-                shape    = RoundedCornerShape(10.dp),
-                colors   = ButtonDefaults.buttonColors(containerColor = SurfacePanel),
+                onClick = viewModel::triggerRadioCheck,
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(16.dp),
+                shape = RoundedCornerShape(10.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = SurfacePanel),
             ) {
                 Icon(
                     painterResource(R.drawable.ic_radio_waves),
                     contentDescription = null,
-                    tint               = TextPrimary,
-                    modifier           = Modifier.size(18.dp),
+                    tint = TextPrimary,
+                    modifier = Modifier.size(18.dp),
                 )
                 Spacer(Modifier.width(8.dp))
                 Text(
                     "Radio Check",
-                    color      = TextPrimary,
+                    color = TextPrimary,
                     fontWeight = FontWeight.SemiBold,
-                    fontSize   = 15.sp,
+                    fontSize = 15.sp,
                 )
             }
         }
@@ -168,15 +167,15 @@ private fun PeersTabRow(
 
     ScrollableTabRow(
         selectedTabIndex = selectedIndex,
-        containerColor   = Background,
-        contentColor     = GreenPrimary,
-        edgePadding      = 16.dp,
-        indicator        = { tabPositions ->
+        containerColor = Background,
+        contentColor = GreenPrimary,
+        edgePadding = 16.dp,
+        indicator = { tabPositions ->
             Box(
                 Modifier
                     .tabIndicatorOffset(tabPositions[selectedIndex])
                     .height(2.dp)
-                    .background(GreenPrimary)
+                    .background(GreenPrimary),
             )
         },
         divider = {},
@@ -184,11 +183,11 @@ private fun PeersTabRow(
         tabs.forEachIndexed { index, tab ->
             Tab(
                 selected = index == selectedIndex,
-                onClick  = { onTabSelected(tab) },
-                text     = {
+                onClick = { onTabSelected(tab) },
+                text = {
                     Text(
-                        text       = tab.label,
-                        color      = if (index == selectedIndex) GreenPrimary else TextSecondary,
+                        text = tab.label,
+                        color = if (index == selectedIndex) GreenPrimary else TextSecondary,
                         fontWeight = if (index == selectedIndex) FontWeight.Bold else FontWeight.Normal,
                     )
                 },
@@ -203,24 +202,25 @@ private fun SectionHeader(
     icon: Int? = null,
 ) {
     Row(
-        modifier          = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 8.dp),
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (icon != null) {
             Icon(
                 painterResource(icon),
                 contentDescription = null,
-                tint               = TextSecondary,
-                modifier           = Modifier.size(16.dp),
+                tint = TextSecondary,
+                modifier = Modifier.size(16.dp),
             )
             Spacer(Modifier.width(6.dp))
         }
         Text(
-            text     = label,
+            text = label,
             fontSize = 13.sp,
-            color    = TextSecondary,
+            color = TextSecondary,
         )
     }
 }

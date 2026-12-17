@@ -141,7 +141,8 @@ No business logic bleeds into composables. No Android platform code in ViewModel
 
 ## Working guidance for the next session
 
-1. Run `./gradlew assembleDebug` first to confirm the build is green before touching anything.
+1. CI (`.github/workflows/ci.yml`) runs `./gradlew ktlintCheck detekt test assembleDebug` — all four must pass before pushing. ktlint is enforced repo-wide (`.editorconfig` allows PascalCase `@Composable` names); detekt uses `detekt-baseline.xml` per module for pre-existing issues — regenerate with `./gradlew detektBaseline` only when intentionally accepting new debt.
+2. Run `./gradlew assembleDebug` first to confirm the build is green before touching anything.
 2. Commit after every logical unit of work: `git add -A && git commit -m "..."`.
 3. The ViewModel stub comments (`// TODO: inject Repository`) mark every injection point for the transport and persistence layers.
 4. When adding Room, create a `:data` module or add Room to `:core` — keep Android-specific Room annotations out of `:core` if it stays pure JVM.

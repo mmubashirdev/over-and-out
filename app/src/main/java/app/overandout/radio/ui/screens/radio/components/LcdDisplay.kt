@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -20,7 +19,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -53,96 +51,99 @@ fun LcdDisplay(
     val dividerColor = LcdText.copy(alpha = 0.35f)
 
     Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .background(LcdBackground, RoundedCornerShape(6.dp))
-            .border(2.dp, LcdBorder, RoundedCornerShape(6.dp))
-            .padding(0.dp),
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .background(LcdBackground, RoundedCornerShape(6.dp))
+                .border(2.dp, LcdBorder, RoundedCornerShape(6.dp))
+                .padding(0.dp),
     ) {
         Column {
             // ── Top row: signal | CH XX | lock ────────────────────────────
             Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .drawBehind {
-                        // Vertical divider after signal section
-                        val x1 = size.width * 0.28f
-                        drawLine(
-                            color       = dividerColor,
-                            start       = Offset(x1, 0f),
-                            end         = Offset(x1, size.height),
-                            strokeWidth = 1.5f,
-                        )
-                        // Vertical divider before lock section
-                        val x2 = size.width * 0.72f
-                        drawLine(
-                            color       = dividerColor,
-                            start       = Offset(x2, 0f),
-                            end         = Offset(x2, size.height),
-                            strokeWidth = 1.5f,
-                        )
-                    }
-                    .padding(horizontal = 12.dp, vertical = 10.dp),
-                verticalAlignment     = Alignment.CenterVertically,
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .drawBehind {
+                            // Vertical divider after signal section
+                            val x1 = size.width * 0.28f
+                            drawLine(
+                                color = dividerColor,
+                                start = Offset(x1, 0f),
+                                end = Offset(x1, size.height),
+                                strokeWidth = 1.5f,
+                            )
+                            // Vertical divider before lock section
+                            val x2 = size.width * 0.72f
+                            drawLine(
+                                color = dividerColor,
+                                start = Offset(x2, 0f),
+                                end = Offset(x2, size.height),
+                                strokeWidth = 1.5f,
+                            )
+                        }.padding(horizontal = 12.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
                 // Signal bars — left third
                 Box(
-                    modifier         = Modifier.width(68.dp),
+                    modifier = Modifier.width(68.dp),
                     contentAlignment = Alignment.CenterStart,
                 ) {
                     SignalBars(
-                        level         = signalLevel,
-                        maxBarHeight  = 22.dp,
-                        activeColor   = LcdText,
+                        level = signalLevel,
+                        maxBarHeight = 22.dp,
+                        activeColor = LcdText,
                         inactiveColor = LcdText.copy(alpha = 0.20f),
                     )
                 }
 
                 // Channel number — centre third
                 Text(
-                    text          = "CH %02d".format(channel),
-                    fontFamily    = FontFamily.Monospace,
-                    fontWeight    = FontWeight.Bold,
-                    fontSize      = 38.sp,
-                    color         = LcdText,
+                    text = "CH %02d".format(channel),
+                    fontFamily = FontFamily.Monospace,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 38.sp,
+                    color = LcdText,
                     letterSpacing = 2.sp,
                 )
 
                 // Lock icon — right third
                 Box(
-                    modifier         = Modifier.width(68.dp),
+                    modifier = Modifier.width(68.dp),
                     contentAlignment = Alignment.CenterEnd,
                 ) {
                     Icon(
-                        painter            = painterResource(R.drawable.ic_lock),
+                        painter = painterResource(R.drawable.ic_lock),
                         contentDescription = if (isLocked) "Locked" else "Unlocked",
-                        tint               = if (isLocked) LcdText else LcdText.copy(alpha = 0.30f),
-                        modifier           = Modifier.size(26.dp),
+                        tint = if (isLocked) LcdText else LcdText.copy(alpha = 0.30f),
+                        modifier = Modifier.size(26.dp),
                     )
                 }
             }
 
             // ── Horizontal divider ────────────────────────────────────────
             Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(1.dp)
-                    .background(dividerColor),
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .height(1.dp)
+                        .background(dividerColor),
             )
 
             // ── Status text row ───────────────────────────────────────────
             Box(
-                modifier         = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
-                    text          = statusText,
-                    fontFamily    = FontFamily.Monospace,
-                    fontSize      = 15.sp,
-                    color         = LcdText,
+                    text = statusText,
+                    fontFamily = FontFamily.Monospace,
+                    fontSize = 15.sp,
+                    color = LcdText,
                     letterSpacing = 1.sp,
                 )
             }

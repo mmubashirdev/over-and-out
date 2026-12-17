@@ -36,25 +36,25 @@ fun MapCanvas(
     modifier: Modifier = Modifier,
 ) {
     BoxWithConstraints(modifier = modifier) {
-        val canvasWidthDp  = maxWidth
+        val canvasWidthDp = maxWidth
         val canvasHeightDp = maxHeight
         val density = LocalDensity.current
 
         // ── Range rings ───────────────────────────────────────────────────
         Canvas(modifier = Modifier.fillMaxSize()) {
-            val cx = size.width  / 2f
+            val cx = size.width / 2f
             val cy = size.height / 2f
 
             listOf(0.15f, 0.28f, 0.42f).forEach { fraction ->
                 val radius = size.width.coerceAtMost(size.height) * fraction
                 drawCircle(
-                    color  = RangeRingGreen,
+                    color = RangeRingGreen,
                     radius = radius,
                     center = Offset(cx, cy),
-                    style  = Stroke(width = 1.5.dp.toPx()),
+                    style = Stroke(width = 1.5.dp.toPx()),
                 )
                 drawCircle(
-                    color  = RangeRingGreen.copy(alpha = 0.08f),
+                    color = RangeRingGreen.copy(alpha = 0.08f),
                     radius = radius,
                     center = Offset(cx, cy),
                 )
@@ -63,7 +63,7 @@ fun MapCanvas(
 
         // ── Peer markers — fractional offsets resolved to real Dp ─────────
         peers.forEach { peer ->
-            val xDp = canvasWidthDp  * peer.offsetX
+            val xDp = canvasWidthDp * peer.offsetX
             val yDp = canvasHeightDp * peer.offsetY
 
             Box(
@@ -73,18 +73,25 @@ fun MapCanvas(
                     YouArrow()
                 } else {
                     Box(
-                        modifier = Modifier
-                            .size(12.dp)
-                            .background(PeerBlue, CircleShape),
+                        modifier =
+                            Modifier
+                                .size(12.dp)
+                                .background(PeerBlue, CircleShape),
                     )
                 }
                 Text(
-                    text       = if (peer.isYou) "You"
-                                 else "${peer.callsign}\n(${peer.distanceMeters}m)",
-                    fontSize   = 11.sp,
+                    text =
+                        if (peer.isYou) {
+                            "You"
+                        } else {
+                            "${peer.callsign}\n(${peer.distanceMeters}m)"
+                        },
+                    fontSize = 11.sp,
                     fontWeight = FontWeight.Bold,
-                    color      = White,
-                    modifier   = androidx.compose.ui.Modifier.offset(x = 14.dp, y = 2.dp),
+                    color = White,
+                    modifier =
+                        androidx.compose.ui.Modifier
+                            .offset(x = 14.dp, y = 2.dp),
                 )
             }
         }
@@ -96,13 +103,14 @@ private fun YouArrow() {
     Canvas(modifier = Modifier.size(24.dp)) {
         val w = size.width
         val h = size.height
-        val path = Path().apply {
-            moveTo(w / 2f, 0f)
-            lineTo(w, h)
-            lineTo(w / 2f, h * 0.75f)
-            lineTo(0f, h)
-            close()
-        }
+        val path =
+            Path().apply {
+                moveTo(w / 2f, 0f)
+                lineTo(w, h)
+                lineTo(w / 2f, h * 0.75f)
+                lineTo(0f, h)
+                close()
+            }
         drawPath(path, color = GreenPrimary)
     }
 }

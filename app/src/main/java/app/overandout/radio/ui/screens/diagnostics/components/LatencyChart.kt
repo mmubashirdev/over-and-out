@@ -34,17 +34,18 @@ fun LatencyChart(
     if (samples.size < 2) return
 
     Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .height(100.dp)
-            .background(SurfacePanel, RoundedCornerShape(8.dp))
-            .padding(horizontal = 8.dp, vertical = 8.dp),
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .height(100.dp)
+                .background(SurfacePanel, RoundedCornerShape(8.dp))
+                .padding(horizontal = 8.dp, vertical = 8.dp),
     ) {
         Canvas(modifier = Modifier.fillMaxSize()) {
             val minVal = samples.min()
             val maxVal = samples.max()
-            val range  = (maxVal - minVal).coerceAtLeast(1f)
-            val step   = size.width / (samples.size - 1).toFloat()
+            val range = (maxVal - minVal).coerceAtLeast(1f)
+            val step = size.width / (samples.size - 1).toFloat()
 
             val path = Path()
             samples.forEachIndexed { index, value ->
@@ -54,19 +55,20 @@ fun LatencyChart(
             }
 
             // Fill under the line
-            val fillPath = Path().apply {
-                addPath(path)
-                lineTo(size.width, size.height)
-                lineTo(0f, size.height)
-                close()
-            }
+            val fillPath =
+                Path().apply {
+                    addPath(path)
+                    lineTo(size.width, size.height)
+                    lineTo(0f, size.height)
+                    close()
+                }
             drawPath(fillPath, color = lineColor.copy(alpha = 0.12f))
 
             // Line
             drawPath(
-                path   = path,
-                color  = lineColor,
-                style  = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round),
+                path = path,
+                color = lineColor,
+                style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round),
             )
 
             // Dots at each sample

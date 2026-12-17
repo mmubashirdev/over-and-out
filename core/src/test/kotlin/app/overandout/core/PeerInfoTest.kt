@@ -4,12 +4,12 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class PeerInfoTest {
-
-    private fun peer(rssi: Int?) = PeerInfo(
-        peerId   = "P1",
-        callsign = "Alpha",
-        rssi     = rssi,
-    )
+    private fun peer(rssi: Int?) =
+        PeerInfo(
+            peerId = "P1",
+            callsign = "Alpha",
+            rssi = rssi,
+        )
 
     // ── signalBars mapping ──────────────────────────────────────────────────
 

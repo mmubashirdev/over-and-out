@@ -30,8 +30,16 @@ import app.overandout.radio.ui.theme.TextSecondary
  *  - [SettingsTrailing.None]    – no trailing widget
  */
 sealed interface SettingsTrailing {
-    data class Toggle(val checked: Boolean, val onCheckedChange: (Boolean) -> Unit) : SettingsTrailing
-    data class Value(val text: String, val onClick: () -> Unit = {}) : SettingsTrailing
+    data class Toggle(
+        val checked: Boolean,
+        val onCheckedChange: (Boolean) -> Unit,
+    ) : SettingsTrailing
+
+    data class Value(
+        val text: String,
+        val onClick: () -> Unit = {},
+    ) : SettingsTrailing
+
     data object None : SettingsTrailing
 }
 
@@ -42,46 +50,51 @@ fun SettingsRow(
     modifier: Modifier = Modifier,
     showDivider: Boolean = true,
 ) {
-    val clickModifier = when (trailing) {
-        is SettingsTrailing.Value  -> Modifier.clickable { trailing.onClick() }
-        is SettingsTrailing.Toggle -> Modifier
-        is SettingsTrailing.None   -> Modifier
-    }
+    val clickModifier =
+        when (trailing) {
+            is SettingsTrailing.Value -> Modifier.clickable { trailing.onClick() }
+            is SettingsTrailing.Toggle -> Modifier
+            is SettingsTrailing.None -> Modifier
+        }
 
     Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .then(clickModifier)
-            .padding(vertical = 12.dp),
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .then(clickModifier)
+                .padding(vertical = 12.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment     = Alignment.CenterVertically,
+        verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
-            text     = label,
+            text = label,
             fontSize = 14.sp,
-            color    = TextPrimary,
+            color = TextPrimary,
         )
 
         when (trailing) {
-            is SettingsTrailing.Toggle -> Switch(
-                checked         = trailing.checked,
-                onCheckedChange = trailing.onCheckedChange,
-                colors          = SwitchDefaults.colors(
-                    checkedThumbColor       = app.overandout.radio.ui.theme.Black,
-                    checkedTrackColor       = GreenPrimary,
-                    uncheckedThumbColor     = TextSecondary,
-                    uncheckedTrackColor     = SurfaceRaised,
-                ),
-            )
-            is SettingsTrailing.Value  -> Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(trailing.text, fontSize = 14.sp, color = TextSecondary)
-                Icon(
-                    imageVector        = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                    contentDescription = null,
-                    tint               = TextSecondary,
+            is SettingsTrailing.Toggle ->
+                Switch(
+                    checked = trailing.checked,
+                    onCheckedChange = trailing.onCheckedChange,
+                    colors =
+                        SwitchDefaults.colors(
+                            checkedThumbColor = app.overandout.radio.ui.theme.Black,
+                            checkedTrackColor = GreenPrimary,
+                            uncheckedThumbColor = TextSecondary,
+                            uncheckedTrackColor = SurfaceRaised,
+                        ),
                 )
-            }
-            is SettingsTrailing.None   -> Unit
+            is SettingsTrailing.Value ->
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(trailing.text, fontSize = 14.sp, color = TextSecondary)
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                        contentDescription = null,
+                        tint = TextSecondary,
+                    )
+                }
+            is SettingsTrailing.None -> Unit
         }
     }
 

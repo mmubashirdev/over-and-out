@@ -41,34 +41,34 @@ fun CountdownRing(
 
     Box(
         contentAlignment = Alignment.Center,
-        modifier         = modifier.size(size),
+        modifier = modifier.size(size),
     ) {
         Canvas(modifier = Modifier.size(size)) {
             val strokeWidth = 10.dp.toPx()
-            val inset       = strokeWidth / 2f
-            val arcRect     = Size(this.size.width - strokeWidth, this.size.height - strokeWidth)
-            val topLeft     = Offset(inset, inset)
+            val inset = strokeWidth / 2f
+            val arcRect = Size(this.size.width - strokeWidth, this.size.height - strokeWidth)
+            val topLeft = Offset(inset, inset)
 
             // Track (background ring)
             drawArc(
-                color      = trackColor,
+                color = trackColor,
                 startAngle = -90f,
                 sweepAngle = 360f,
-                useCenter  = false,
-                topLeft    = topLeft,
-                size       = arcRect,
-                style      = Stroke(width = strokeWidth, cap = StrokeCap.Round),
+                useCenter = false,
+                topLeft = topLeft,
+                size = arcRect,
+                style = Stroke(width = strokeWidth, cap = StrokeCap.Round),
             )
 
             // Progress arc
             drawArc(
-                color      = progressColor,
+                color = progressColor,
                 startAngle = -90f,
                 sweepAngle = sweepAngle,
-                useCenter  = false,
-                topLeft    = topLeft,
-                size       = arcRect,
-                style      = Stroke(width = strokeWidth, cap = StrokeCap.Round),
+                useCenter = false,
+                topLeft = topLeft,
+                size = arcRect,
+                style = Stroke(width = strokeWidth, cap = StrokeCap.Round),
             )
         }
 
@@ -77,15 +77,15 @@ fun CountdownRing(
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Text(
-                text       = secondsRemaining.toString(),
-                fontSize   = 52.sp,
+                text = secondsRemaining.toString(),
+                fontSize = 52.sp,
                 fontWeight = FontWeight.Bold,
-                color      = White,
+                color = White,
             )
             Text(
-                text     = "s",
+                text = "s",
                 fontSize = 16.sp,
-                color    = White.copy(alpha = 0.7f),
+                color = White.copy(alpha = 0.7f),
             )
         }
     }

@@ -15,7 +15,6 @@ import kotlinx.coroutines.launch
  * When countdown reaches 0 the alert auto-cancels by notifying the UI.
  */
 class EmergencyAlertViewModel : ViewModel() {
-
     private val _uiState = MutableStateFlow(EmergencyAlertUiState())
     val uiState: StateFlow<EmergencyAlertUiState> = _uiState.asStateFlow()
 
@@ -35,13 +34,14 @@ class EmergencyAlertViewModel : ViewModel() {
     }
 
     private fun startCountdown() {
-        countdownJob = viewModelScope.launch {
-            while (_uiState.value.countdownSeconds > 0) {
-                delay(1_000L)
-                _uiState.update { it.copy(countdownSeconds = it.countdownSeconds - 1) }
+        countdownJob =
+            viewModelScope.launch {
+                while (_uiState.value.countdownSeconds > 0) {
+                    delay(1_000L)
+                    _uiState.update { it.copy(countdownSeconds = it.countdownSeconds - 1) }
+                }
+                _uiState.update { it.copy(isActive = false) }
+                onAlertExpired?.invoke()
             }
-            _uiState.update { it.copy(isActive = false) }
-            onAlertExpired?.invoke()
-        }
     }
 }

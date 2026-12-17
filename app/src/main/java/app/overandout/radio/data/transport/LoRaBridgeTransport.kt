@@ -55,22 +55,24 @@ import java.util.UUID
  *   AT+CRFOP=20   (20 dBm = 100 mW — maximum for most modules)
  * This gives maximum range on the LoRa link.
  */
-class LoRaBridgeTransport(private val context: Context) {
-
+class LoRaBridgeTransport(
+    private val context: Context,
+) {
     companion object {
-        private const val TAG               = "LoRaBridgeTransport"
-        private val SPP_UUID: UUID          = UUID.fromString("00001101-0000-1000-8000-00805F9B34FB")
+        private const val TAG = "LoRaBridgeTransport"
+        private val SPP_UUID: UUID = UUID.fromString("00001101-0000-1000-8000-00805F9B34FB")
         private const val RECONNECT_DELAY_MS = 5_000L
-        private const val MAX_LORA_PAYLOAD   = 220   // bytes
-        private val FRAME_MAGIC             = byteArrayOf(0x4F, 0x4F)
+        private const val MAX_LORA_PAYLOAD = 220 // bytes
+        private val FRAME_MAGIC = byteArrayOf(0x4F, 0x4F)
     }
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     // adapter is null when Bluetooth is absent or BLUETOOTH_CONNECT was denied
-    private val btAdapter: BluetoothAdapter? = runCatching {
-        (context.getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager)?.adapter
-    }.getOrNull()
+    private val btAdapter: BluetoothAdapter? =
+        runCatching {
+            (context.getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager)?.adapter
+        }.getOrNull()
 
     private val _inbound = MutableSharedFlow<Packet>(extraBufferCapacity = 64)
     val inbound: SharedFlow<Packet> = _inbound.asSharedFlow()
@@ -82,7 +84,7 @@ class LoRaBridgeTransport(private val context: Context) {
     val peers: StateFlow<List<PeerInfo>> = _peers.asStateFlow()
 
     private var socket: BluetoothSocket? = null
-    private var ins: InputStream?  = null
+    private var ins: InputStream? = null
     private var outs: OutputStream? = null
 
     // MAC address of the paired LoRa BT module (set via setDevice before start)
@@ -140,12 +142,12 @@ class LoRaBridgeTransport(private val context: Context) {
                 adapter.cancelDiscovery()
                 sock.connect()
                 socket = sock
-                ins    = sock.inputStream
-                outs   = sock.outputStream
+                ins = sock.inputStream
+                outs = sock.outputStream
                 _connected.value = true
                 Log.d(TAG, "Connected to LoRa bridge $addr")
                 sendAtCommands(sock.outputStream)
-                readLoop(sock.inputStream)      // blocks until disconnect
+                readLoop(sock.inputStream) // blocks until disconnect
             } catch (e: Exception) {
                 Log.w(TAG, "LoRa connect failed: ${e.message}")
             } finally {
@@ -191,7 +193,10 @@ class LoRaBridgeTransport(private val context: Context) {
     /**
      * Write a framed packet: [0x4F][0x4F][lenLo][lenHi][...payload...][xor_checksum]
      */
-    private fun writeFrame(out: OutputStream, payload: ByteArray) {
+    private fun writeFrame(
+        out: OutputStream,
+        payload: ByteArray,
+    ) {
         val len = payload.size
         val frame = ByteArray(FRAME_MAGIC.size + 2 + len + 1)
         var i = 0
@@ -210,16 +215,20 @@ class LoRaBridgeTransport(private val context: Context) {
      */
     private fun readFrame(inp: InputStream): ByteArray? {
         // Sync to magic bytes
-        var b0 = inp.read(); if (b0 == -1) return null
-        var b1 = inp.read(); if (b1 == -1) return null
+        var b0 = inp.read()
+        if (b0 == -1) return null
+        var b1 = inp.read()
+        if (b1 == -1) return null
         while (!(b0 == 0x4F && b1 == 0x4F)) {
             b0 = b1
             b1 = inp.read()
             if (b1 == -1) return null
         }
-        val lenLo = inp.read(); if (lenLo == -1) return null
-        val lenHi = inp.read(); if (lenHi == -1) return null
-        val len   = lenLo or (lenHi shl 8)
+        val lenLo = inp.read()
+        if (lenLo == -1) return null
+        val lenHi = inp.read()
+        if (lenHi == -1) return null
+        val len = lenLo or (lenHi shl 8)
         if (len <= 0 || len > MAX_LORA_PAYLOAD) return null
         val payload = ByteArray(len)
         var read = 0
@@ -228,7 +237,8 @@ class LoRaBridgeTransport(private val context: Context) {
             if (n == -1) return null
             read += n
         }
-        val checksum = inp.read(); if (checksum == -1) return null
+        val checksum = inp.read()
+        if (checksum == -1) return null
         val expected = payload.fold(0) { acc, b -> acc xor (b.toInt() and 0xFF) }
         if (checksum != expected) {
             Log.w(TAG, "LoRa checksum mismatch, dropping frame")
@@ -241,6 +251,8 @@ class LoRaBridgeTransport(private val context: Context) {
         runCatching { ins?.close() }
         runCatching { outs?.close() }
         runCatching { socket?.close() }
-        socket = null; ins = null; outs = null
+        socket = null
+        ins = null
+        outs = null
     }
 }

@@ -2,8 +2,6 @@ package app.overandout.radio.data.transport
 
 import android.util.Log
 import app.overandout.core.Packet
-import app.overandout.core.PacketCodec
-import app.overandout.core.PeerInfo
 import app.overandout.core.TransportChannel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -47,13 +45,12 @@ import kotlinx.coroutines.launch
  *   - [TransportManager] picks up [relayOut] and sends through the right transport.
  */
 class RelayPhoneTransport {
-
     companion object {
-        private const val TAG           = "RelayPhoneTransport"
-        private const val MAX_SEEN      = 2048
+        private const val TAG = "RelayPhoneTransport"
+        private const val MAX_SEEN = 2048
         private const val MIN_JITTER_MS = 10L
         private const val MAX_JITTER_MS = 60L
-        private const val STORE_TTL_MS  = 30_000L
+        private const val STORE_TTL_MS = 30_000L
         private const val RETRY_INTERVAL_MS = 5_000L
     }
 
@@ -64,13 +61,17 @@ class RelayPhoneTransport {
     val relayOut: SharedFlow<Packet> = _relayOut.asSharedFlow()
 
     // Set of "srcId:seqNo" strings we have already processed
-    private val seen = object : LinkedHashMap<String, Long>(MAX_SEEN, 0.75f, true) {
-        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Long>) =
-            size > MAX_SEEN
-    }
+    private val seen =
+        object : LinkedHashMap<String, Long>(MAX_SEEN, 0.75f, true) {
+            override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Long>) = size > MAX_SEEN
+        }
 
     // Store-and-forward queue for packets that could not be delivered
-    private data class StoredPacket(val packet: Packet, val storedAt: Long)
+    private data class StoredPacket(
+        val packet: Packet,
+        val storedAt: Long,
+    )
+
     private val store = ArrayDeque<StoredPacket>()
 
     // Whether relay is active (can be toggled from Settings)
@@ -105,10 +106,11 @@ class RelayPhoneTransport {
             return true
         }
         if (_relayEnabled.value) {
-            val forwarded = packet.copy(
-                ttl       = packet.ttl - 1,
-                transport = TransportChannel.RELAY_PHONE,
-            )
+            val forwarded =
+                packet.copy(
+                    ttl = packet.ttl - 1,
+                    transport = TransportChannel.RELAY_PHONE,
+                )
             scope.launch {
                 val jitter = (MIN_JITTER_MS..MAX_JITTER_MS).random()
                 delay(jitter)
@@ -146,10 +148,11 @@ class RelayPhoneTransport {
                     } else {
                         // Keep the original packet type — receivers must still
                         // see AUDIO/PING/etc., not a RELAY envelope they can't use.
-                        val retry = entry.packet.copy(
-                            ttl       = Packet.DEFAULT_TTL,
-                            transport = TransportChannel.RELAY_PHONE,
-                        )
+                        val retry =
+                            entry.packet.copy(
+                                ttl = Packet.DEFAULT_TTL,
+                                transport = TransportChannel.RELAY_PHONE,
+                            )
                         _relayOut.tryEmit(retry)
                         iter.remove()
                     }
@@ -161,5 +164,4 @@ class RelayPhoneTransport {
     fun destroy() = scope.cancel()
 }
 
-private fun ClosedRange<Long>.random(): Long =
-    start + (Math.random() * (endInclusive - start)).toLong()
+private fun ClosedRange<Long>.random(): Long = start + (Math.random() * (endInclusive - start)).toLong()

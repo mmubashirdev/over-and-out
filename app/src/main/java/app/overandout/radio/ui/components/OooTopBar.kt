@@ -31,26 +31,27 @@ fun OooTopBar(
     TopAppBar(
         title = {
             Text(
-                text       = title,
+                text = title,
                 fontWeight = FontWeight.Bold,
-                color      = TextPrimary,
+                color = TextPrimary,
             )
         },
         navigationIcon = {
             if (onNavigateUp != null) {
                 IconButton(onClick = onNavigateUp) {
                     Icon(
-                        imageVector        = Icons.AutoMirrored.Filled.ArrowBack,
+                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                         contentDescription = "Navigate up",
-                        tint               = TextPrimary,
+                        tint = TextPrimary,
                     )
                 }
             }
         },
         actions = actions,
-        colors  = TopAppBarDefaults.topAppBarColors(
-            containerColor    = Background,
-            titleContentColor = TextPrimary,
-        ),
+        colors =
+            TopAppBarDefaults.topAppBarColors(
+                containerColor = Background,
+                titleContentColor = TextPrimary,
+            ),
     )
 }

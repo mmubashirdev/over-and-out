@@ -1,0 +1,12 @@
+<?xml version="1.0" ?>
+<SmellBaseline>
+  <ManuallySuppressedIssues/>
+  <CurrentIssues>
+    <ID>EqualsNullCall:PacketTest.kt:PacketTest$equals(null)</ID>
+    <ID>MagicNumber:PacketType.kt:PacketType.ACK$0x06</ID>
+    <ID>MagicNumber:PacketType.kt:PacketType.EMERGENCY$0x05</ID>
+    <ID>MagicNumber:PacketType.kt:PacketType.PONG$0x03</ID>
+    <ID>MagicNumber:PacketType.kt:PacketType.RELAY$0x04</ID>
+    <ID>ReturnCount:PacketCodec.kt:PacketCodec$fun decode: Packet?</ID>
+  </CurrentIssues>
+</SmellBaseline>

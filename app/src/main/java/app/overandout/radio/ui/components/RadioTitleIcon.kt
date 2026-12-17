@@ -19,9 +19,9 @@ fun RadioTitleIcon(
     modifier: Modifier = Modifier,
 ) {
     Icon(
-        painter            = painterResource(R.drawable.ic_radio_waves),
+        painter = painterResource(R.drawable.ic_radio_waves),
         contentDescription = null,
-        tint               = GreenPrimary,
-        modifier           = modifier.size(size),
+        tint = GreenPrimary,
+        modifier = modifier.size(size),
     )
 }

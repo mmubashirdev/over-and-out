@@ -13,7 +13,6 @@ import kotlinx.coroutines.flow.update
  * can replace it later by implementing the same interface.
  */
 class SessionLogRepository {
-
     data class LogEvent(
         val direction: Direction,
         val channel: Int,
@@ -27,11 +26,17 @@ class SessionLogRepository {
     private val _log = MutableStateFlow<List<LogEvent>>(emptyList())
     val log: StateFlow<List<LogEvent>> = _log.asStateFlow()
 
-    fun logTx(channel: Int, durationMs: Long) {
+    fun logTx(
+        channel: Int,
+        durationMs: Long,
+    ) {
         append(LogEvent(Direction.TX, channel, durationMs))
     }
 
-    fun logRx(channel: Int, srcId: String) {
+    fun logRx(
+        channel: Int,
+        srcId: String,
+    ) {
         append(LogEvent(Direction.RX, channel, 0L, srcId))
     }
 

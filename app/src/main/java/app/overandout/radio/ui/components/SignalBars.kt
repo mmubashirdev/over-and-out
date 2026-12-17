@@ -37,20 +37,21 @@ fun SignalBars(
     inactiveColor: Color = SurfaceRaised,
 ) {
     Row(
-        modifier            = modifier,
+        modifier = modifier,
         horizontalArrangement = Arrangement.spacedBy(gap),
-        verticalAlignment   = Alignment.Bottom,
+        verticalAlignment = Alignment.Bottom,
     ) {
         for (i in 1..maxBars) {
             val barHeight = maxBarHeight * (i.toFloat() / maxBars)
             Box(
-                modifier = Modifier
-                    .width(barWidth)
-                    .height(barHeight)
-                    .background(
-                        color = if (i <= level) activeColor else inactiveColor,
-                        shape = RoundedCornerShape(topStart = 2.dp, topEnd = 2.dp),
-                    ),
+                modifier =
+                    Modifier
+                        .width(barWidth)
+                        .height(barHeight)
+                        .background(
+                            color = if (i <= level) activeColor else inactiveColor,
+                            shape = RoundedCornerShape(topStart = 2.dp, topEnd = 2.dp),
+                        ),
             )
         }
     }

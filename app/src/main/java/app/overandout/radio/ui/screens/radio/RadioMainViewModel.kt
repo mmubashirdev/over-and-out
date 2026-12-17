@@ -3,7 +3,6 @@ package app.overandout.radio.ui.screens.radio
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.overandout.radio.data.RadioForegroundService
-import app.overandout.radio.data.repository.PeerRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -20,7 +19,6 @@ import kotlinx.coroutines.flow.update
  * Before binding (or in preview), the ViewModel uses sensible defaults.
  */
 class RadioMainViewModel : ViewModel() {
-
     private val _uiState = MutableStateFlow(RadioUiState())
     val uiState: StateFlow<RadioUiState> = _uiState.asStateFlow()
 
@@ -34,22 +32,24 @@ class RadioMainViewModel : ViewModel() {
         svc.setChannel(_uiState.value.channel)
 
         // Live peer count + signal level
-        svc.peerRepository.peers.onEach { peers ->
-            val online = peers.count { it.isOnline }
-            val bestRssi = peers.maxOfOrNull { it.rssi ?: Int.MIN_VALUE }
-            _uiState.update { state ->
-                state.copy(
-                    peerCount   = online,
-                    signalLevel = rssiToBars(bestRssi),
-                    isConnected = online > 1,
-                )
-            }
-        }.launchIn(viewModelScope)
+        svc.peerRepository.peers
+            .onEach { peers ->
+                val online = peers.count { it.isOnline }
+                val bestRssi = peers.maxOfOrNull { it.rssi ?: Int.MIN_VALUE }
+                _uiState.update { state ->
+                    state.copy(
+                        peerCount = online,
+                        signalLevel = rssiToBars(bestRssi),
+                        isConnected = online > 1,
+                    )
+                }
+            }.launchIn(viewModelScope)
 
         // Active transport → channel name shown in LCD
-        svc.transportManager.activeTransport.onEach { transport ->
-            _uiState.update { it.copy(statusText = "via ${transport.name.replace('_', ' ')}") }
-        }.launchIn(viewModelScope)
+        svc.transportManager.activeTransport
+            .onEach { transport ->
+                _uiState.update { it.copy(statusText = "via ${transport.name.replace('_', ' ')}") }
+            }.launchIn(viewModelScope)
 
         // TX/RX activity → PTT state + LCD status line
         combine(svc.audioPipeline.txActive, svc.audioPipeline.rxActive) { tx, rx -> tx to rx }
@@ -57,30 +57,32 @@ class RadioMainViewModel : ViewModel() {
                 _uiState.update {
                     it.copy(
                         isPttActive = tx,
-                        statusText  = when {
-                            tx -> "Transmitting…"
-                            rx -> "Receiving…"
-                            else -> "Listening…"
-                        },
+                        statusText =
+                            when {
+                                tx -> "Transmitting…"
+                                rx -> "Receiving…"
+                                else -> "Listening…"
+                            },
                     )
                 }
-            }
-            .launchIn(viewModelScope)
+            }.launchIn(viewModelScope)
     }
 
     // ── Channel ──────────────────────────────────────────────────────────────
 
-    fun incrementChannel() = _uiState.update { state ->
-        val next = if (state.channel >= MAX_CHANNEL) 1 else state.channel + 1
-        service?.setChannel(next)
-        state.copy(channel = next, statusText = "Listening…")
-    }
+    fun incrementChannel() =
+        _uiState.update { state ->
+            val next = if (state.channel >= MAX_CHANNEL) 1 else state.channel + 1
+            service?.setChannel(next)
+            state.copy(channel = next, statusText = "Listening…")
+        }
 
-    fun decrementChannel() = _uiState.update { state ->
-        val prev = if (state.channel <= 1) MAX_CHANNEL else state.channel - 1
-        service?.setChannel(prev)
-        state.copy(channel = prev, statusText = "Listening…")
-    }
+    fun decrementChannel() =
+        _uiState.update { state ->
+            val prev = if (state.channel <= 1) MAX_CHANNEL else state.channel - 1
+            service?.setChannel(prev)
+            state.copy(channel = prev, statusText = "Listening…")
+        }
 
     // ── PTT ──────────────────────────────────────────────────────────────────
 
@@ -96,26 +98,31 @@ class RadioMainViewModel : ViewModel() {
 
     // ── Controls ─────────────────────────────────────────────────────────────
 
-    fun toggleLock()        = _uiState.update { it.copy(isLocked    = !it.isLocked)    }
-    fun toggleScan()        = _uiState.update { it.copy(isScanning  = !it.isScanning)  }
-    fun toggleMonitor()     = _uiState.update { it.copy(isMonitoring= !it.isMonitoring)}
+    fun toggleLock() = _uiState.update { it.copy(isLocked = !it.isLocked) }
+
+    fun toggleScan() = _uiState.update { it.copy(isScanning = !it.isScanning) }
+
+    fun toggleMonitor() = _uiState.update { it.copy(isMonitoring = !it.isMonitoring) }
+
     fun toggleBusyLockout() = _uiState.update { it.copy(busyLockout = !it.busyLockout) }
 
-    fun cycleSquelch() = _uiState.update { state ->
-        val levels  = SquelchLevel.entries
-        val nextIdx = (levels.indexOf(state.squelchLevel) + 1) % levels.size
-        state.copy(squelchLevel = levels[nextIdx])
-    }
+    fun cycleSquelch() =
+        _uiState.update { state ->
+            val levels = SquelchLevel.entries
+            val nextIdx = (levels.indexOf(state.squelchLevel) + 1) % levels.size
+            state.copy(squelchLevel = levels[nextIdx])
+        }
 
-    private fun rssiToBars(rssi: Int?): Int = when {
-        rssi == null || rssi == Int.MIN_VALUE -> 0
-        rssi >= -50 -> 5
-        rssi >= -60 -> 4
-        rssi >= -70 -> 3
-        rssi >= -80 -> 2
-        rssi >= -90 -> 1
-        else        -> 0
-    }
+    private fun rssiToBars(rssi: Int?): Int =
+        when {
+            rssi == null || rssi == Int.MIN_VALUE -> 0
+            rssi >= -50 -> 5
+            rssi >= -60 -> 4
+            rssi >= -70 -> 3
+            rssi >= -80 -> 2
+            rssi >= -90 -> 1
+            else -> 0
+        }
 
     private companion object {
         const val MAX_CHANNEL = 11

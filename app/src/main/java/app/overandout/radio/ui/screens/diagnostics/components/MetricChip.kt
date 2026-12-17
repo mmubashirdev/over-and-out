@@ -27,22 +27,23 @@ fun MetricChip(
     modifier: Modifier = Modifier,
 ) {
     Column(
-        modifier            = modifier
-            .background(SurfaceRaised, RoundedCornerShape(8.dp))
-            .padding(horizontal = 16.dp, vertical = 10.dp),
+        modifier =
+            modifier
+                .background(SurfaceRaised, RoundedCornerShape(8.dp))
+                .padding(horizontal = 16.dp, vertical = 10.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         Text(
-            text       = value,
+            text = value,
             fontWeight = FontWeight.Bold,
-            fontSize   = 16.sp,
-            color      = TextPrimary,
+            fontSize = 16.sp,
+            color = TextPrimary,
         )
         Text(
-            text     = label,
+            text = label,
             fontSize = 11.sp,
-            color    = TextSecondary,
+            color = TextSecondary,
         )
     }
 }

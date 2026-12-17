@@ -32,19 +32,21 @@ fun PeerListItem(
     modifier: Modifier = Modifier,
 ) {
     Row(
-        modifier          = modifier
-            .fillMaxWidth()
-            .padding(vertical = 10.dp, horizontal = 16.dp),
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .padding(vertical = 10.dp, horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         // Online indicator dot
         Box(
-            modifier = Modifier
-                .size(8.dp)
-                .background(
-                    color = if (peer.isOnline) GreenIndicator else TextSecondary.copy(alpha = 0.4f),
-                    shape = CircleShape,
-                ),
+            modifier =
+                Modifier
+                    .size(8.dp)
+                    .background(
+                        color = if (peer.isOnline) GreenIndicator else TextSecondary.copy(alpha = 0.4f),
+                        shape = CircleShape,
+                    ),
         )
 
         Spacer(Modifier.width(10.dp))
@@ -57,15 +59,15 @@ fun PeerListItem(
         // Name + unit
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                text       = peer.callsign,
-                fontSize   = 15.sp,
+                text = peer.callsign,
+                fontSize = 15.sp,
                 fontWeight = FontWeight.SemiBold,
-                color      = TextPrimary,
+                color = TextPrimary,
             )
             Text(
-                text     = peer.unitId,
+                text = peer.unitId,
                 fontSize = 12.sp,
-                color    = TextSecondary,
+                color = TextSecondary,
             )
         }
 
@@ -74,9 +76,9 @@ fun PeerListItem(
             SignalBars(level = peer.signalLevel)
         } else {
             Text(
-                text     = peer.lastSeenLabel,
+                text = peer.lastSeenLabel,
                 fontSize = 12.sp,
-                color    = TextSecondary,
+                color = TextSecondary,
             )
         }
     }
@@ -86,19 +88,22 @@ fun PeerListItem(
 private fun PeerAvatar(callsign: String) {
     // Tactical helmet placeholder — replace with real avatar image when available
     Box(
-        modifier         = Modifier
-            .size(42.dp)
-            .background(
-                color = androidx.compose.ui.graphics.Color(0xFF2A3A2A),
-                shape = CircleShape,
-            ),
+        modifier =
+            Modifier
+                .size(42.dp)
+                .background(
+                    color =
+                        androidx.compose.ui.graphics
+                            .Color(0xFF2A3A2A),
+                    shape = CircleShape,
+                ),
         contentAlignment = Alignment.Center,
     ) {
         Text(
-            text     = callsign.take(1).uppercase(),
+            text = callsign.take(1).uppercase(),
             fontSize = 16.sp,
             fontWeight = FontWeight.Bold,
-            color    = GreenIndicator,
+            color = GreenIndicator,
         )
     }
 }

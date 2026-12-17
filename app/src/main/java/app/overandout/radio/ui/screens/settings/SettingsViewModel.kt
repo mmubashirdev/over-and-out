@@ -18,7 +18,6 @@ import kotlinx.coroutines.flow.update
  * live transport values (Wi-Fi SSID, Wi-Fi Aware availability, relay state).
  */
 class SettingsViewModel : ViewModel() {
-
     private val _uiState = MutableStateFlow(SettingsUiState())
     val uiState: StateFlow<SettingsUiState> = _uiState.asStateFlow()
 
@@ -27,24 +26,31 @@ class SettingsViewModel : ViewModel() {
     fun attachService(svc: RadioForegroundService) {
         service = svc
 
-        svc.transportManager.wifiSsid.onEach { ssid ->
-            _uiState.update { it.copy(wifiSsid = ssid) }
-        }.launchIn(viewModelScope)
+        svc.transportManager.wifiSsid
+            .onEach { ssid ->
+                _uiState.update { it.copy(wifiSsid = ssid) }
+            }.launchIn(viewModelScope)
 
-        svc.transportManager.wifiAware.available.onEach { available ->
-            _uiState.update { it.copy(wifiAwareAvailable = available) }
-        }.launchIn(viewModelScope)
+        svc.transportManager.wifiAware.available
+            .onEach { available ->
+                _uiState.update { it.copy(wifiAwareAvailable = available) }
+            }.launchIn(viewModelScope)
 
-        svc.transportManager.relay.relayEnabled.onEach { enabled ->
-            _uiState.update { it.copy(phoneRelayEnabled = enabled) }
-        }.launchIn(viewModelScope)
+        svc.transportManager.relay.relayEnabled
+            .onEach { enabled ->
+                _uiState.update { it.copy(phoneRelayEnabled = enabled) }
+            }.launchIn(viewModelScope)
     }
 
-    fun setChannelScan(enabled: Boolean)  = _uiState.update { it.copy(channelScanEnabled = enabled) }
-    fun setBusyLockout(enabled: Boolean)  = _uiState.update { it.copy(busyLockout = enabled) }
-    fun setVoiceFilter(enabled: Boolean)  = _uiState.update { it.copy(voiceFilter = enabled) }
-    fun setVibration(enabled: Boolean)    = _uiState.update { it.copy(vibration = enabled) }
-    fun setCueVolume(value: Float)        = _uiState.update { it.copy(cueVolume = value) }
+    fun setChannelScan(enabled: Boolean) = _uiState.update { it.copy(channelScanEnabled = enabled) }
+
+    fun setBusyLockout(enabled: Boolean) = _uiState.update { it.copy(busyLockout = enabled) }
+
+    fun setVoiceFilter(enabled: Boolean) = _uiState.update { it.copy(voiceFilter = enabled) }
+
+    fun setVibration(enabled: Boolean) = _uiState.update { it.copy(vibration = enabled) }
+
+    fun setCueVolume(value: Float) = _uiState.update { it.copy(cueVolume = value) }
 
     fun setPhoneRelay(enabled: Boolean) {
         _uiState.update { it.copy(phoneRelayEnabled = enabled) }

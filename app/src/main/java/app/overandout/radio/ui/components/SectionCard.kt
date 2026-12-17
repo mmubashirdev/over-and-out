@@ -39,26 +39,26 @@ fun SectionCard(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Surface(
-        modifier  = modifier.fillMaxWidth(),
-        color     = SurfacePanel,
-        shape     = RoundedCornerShape(12.dp),
+        modifier = modifier.fillMaxWidth(),
+        color = SurfacePanel,
+        shape = RoundedCornerShape(12.dp),
         tonalElevation = 0.dp,
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
             // Header
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(
-                    painter            = icon,
+                    painter = icon,
                     contentDescription = null,
-                    tint               = GreenPrimary,
-                    modifier           = Modifier.size(20.dp),
+                    tint = GreenPrimary,
+                    modifier = Modifier.size(20.dp),
                 )
                 Spacer(Modifier.width(8.dp))
                 Text(
-                    text       = title,
-                    fontSize   = 15.sp,
+                    text = title,
+                    fontSize = 15.sp,
                     fontWeight = FontWeight.SemiBold,
-                    color      = TextPrimary,
+                    color = TextPrimary,
                 )
             }
             // Body

@@ -20,18 +20,19 @@ import java.nio.ByteOrder
  *   30      N     payload bytes
  */
 object PacketCodec {
-
     private const val HEADER_SIZE = 30
     private const val ID_FIELD_LEN = 8
 
     fun encode(packet: Packet): ByteArray {
-        val buf = ByteBuffer.allocate(HEADER_SIZE + packet.payload.size)
-            .order(ByteOrder.LITTLE_ENDIAN)
+        val buf =
+            ByteBuffer
+                .allocate(HEADER_SIZE + packet.payload.size)
+                .order(ByteOrder.LITTLE_ENDIAN)
         buf.putShort(Packet.MAGIC)
         buf.put(Packet.VERSION)
         buf.put(packet.type.wire)
         putFixedString(buf, packet.srcId, ID_FIELD_LEN)
-        putFixedString(buf, packet.id,    ID_FIELD_LEN)
+        putFixedString(buf, packet.id, ID_FIELD_LEN)
         buf.putInt(packet.seqNo)
         buf.put(packet.channel.toByte())
         buf.put(packet.ttl.toByte())
@@ -50,29 +51,41 @@ object PacketCodec {
         if (magic != Packet.MAGIC) return null
         val version = buf.get()
         if (version != Packet.VERSION) return null
-        val type    = PacketType.fromWire(buf.get())
-        val srcId   = readFixedString(buf, ID_FIELD_LEN)
-        val id      = readFixedString(buf, ID_FIELD_LEN)
-        val seqNo   = buf.int
+        val type = PacketType.fromWire(buf.get())
+        val srcId = readFixedString(buf, ID_FIELD_LEN)
+        val id = readFixedString(buf, ID_FIELD_LEN)
+        val seqNo = buf.int
         val channel = buf.get().toInt() and 0xFF
-        val ttl     = buf.get().toInt() and 0xFF
-        val payLen  = buf.int
+        val ttl = buf.get().toInt() and 0xFF
+        val payLen = buf.int
         if (payLen < 0 || buf.remaining() < payLen) return null
         val payload = ByteArray(payLen).also { buf.get(it) }
         return Packet(
-            id = id, srcId = srcId, seqNo = seqNo,
-            channel = channel, type = type, ttl = ttl, payload = payload,
+            id = id,
+            srcId = srcId,
+            seqNo = seqNo,
+            channel = channel,
+            type = type,
+            ttl = ttl,
+            payload = payload,
         )
     }
 
-    private fun putFixedString(buf: ByteBuffer, s: String, len: Int) {
+    private fun putFixedString(
+        buf: ByteBuffer,
+        s: String,
+        len: Int,
+    ) {
         val bytes = s.toByteArray(Charsets.US_ASCII)
         val toCopy = minOf(bytes.size, len)
         buf.put(bytes, 0, toCopy)
         repeat(len - toCopy) { buf.put(0) }
     }
 
-    private fun readFixedString(buf: ByteBuffer, len: Int): String {
+    private fun readFixedString(
+        buf: ByteBuffer,
+        len: Int,
+    ): String {
         val bytes = ByteArray(len).also { buf.get(it) }
         return bytes.toString(Charsets.US_ASCII).trimEnd('\u0000')
     }

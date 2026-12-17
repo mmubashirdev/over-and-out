@@ -17,7 +17,6 @@ import kotlinx.coroutines.flow.update
  * to start receiving live peer updates.
  */
 class PeersViewModel : ViewModel() {
-
     private val _uiState = MutableStateFlow(PeersUiState())
     val uiState: StateFlow<PeersUiState> = _uiState.asStateFlow()
 
@@ -26,38 +25,42 @@ class PeersViewModel : ViewModel() {
     fun attachService(svc: RadioForegroundService) {
         service = svc
 
-        svc.peerRepository.peers.onEach { peerInfoList ->
-            val now = System.currentTimeMillis()
-            val online = peerInfoList
-                .filter { it.isOnline }
-                .map { info ->
-                    Peer(
-                        callsign     = info.callsign,
-                        unitId       = info.peerId,
-                        signalLevel  = info.signalBars,
-                        isOnline     = true,
-                    )
-                }
-            val lastSeen = peerInfoList
-                .filter { !it.isOnline }
-                .map { info ->
-                    val agoMs  = now - info.seenAtMs
-                    val agoMin = (agoMs / 60_000).toInt()
-                    val label  = when {
-                        agoMin < 1  -> "just now"
-                        agoMin == 1 -> "1 min ago"
-                        else        -> "$agoMin min ago"
-                    }
-                    Peer(
-                        callsign      = info.callsign,
-                        unitId        = info.peerId,
-                        signalLevel   = 0,
-                        isOnline      = false,
-                        lastSeenLabel = label,
-                    )
-                }
-            _uiState.update { it.copy(onlineMembers = online, lastSeenMembers = lastSeen) }
-        }.launchIn(viewModelScope)
+        svc.peerRepository.peers
+            .onEach { peerInfoList ->
+                val now = System.currentTimeMillis()
+                val online =
+                    peerInfoList
+                        .filter { it.isOnline }
+                        .map { info ->
+                            Peer(
+                                callsign = info.callsign,
+                                unitId = info.peerId,
+                                signalLevel = info.signalBars,
+                                isOnline = true,
+                            )
+                        }
+                val lastSeen =
+                    peerInfoList
+                        .filter { !it.isOnline }
+                        .map { info ->
+                            val agoMs = now - info.seenAtMs
+                            val agoMin = (agoMs / 60_000).toInt()
+                            val label =
+                                when {
+                                    agoMin < 1 -> "just now"
+                                    agoMin == 1 -> "1 min ago"
+                                    else -> "$agoMin min ago"
+                                }
+                            Peer(
+                                callsign = info.callsign,
+                                unitId = info.peerId,
+                                signalLevel = 0,
+                                isOnline = false,
+                                lastSeenLabel = label,
+                            )
+                        }
+                _uiState.update { it.copy(onlineMembers = online, lastSeenMembers = lastSeen) }
+            }.launchIn(viewModelScope)
     }
 
     fun selectTab(tab: PeersTab) = _uiState.update { it.copy(selectedTab = tab) }

@@ -24,15 +24,16 @@ data class PeerInfo(
 ) {
     /** Signal level 0–5 derived from RSSI (Wi-Fi / BT scale). */
     val signalBars: Int
-        get() = when {
-            rssi == null  -> 0
-            rssi >= -50   -> 5
-            rssi >= -60   -> 4
-            rssi >= -70   -> 3
-            rssi >= -80   -> 2
-            rssi >= -90   -> 1
-            else          -> 0
-        }
+        get() =
+            when {
+                rssi == null -> 0
+                rssi >= -50 -> 5
+                rssi >= -60 -> 4
+                rssi >= -70 -> 3
+                rssi >= -80 -> 2
+                rssi >= -90 -> 1
+                else -> 0
+            }
 
     companion object {
         /** Consider a peer offline after 30 s of silence. */

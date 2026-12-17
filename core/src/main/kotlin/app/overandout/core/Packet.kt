@@ -34,9 +34,9 @@ data class Packet(
     val timestampMs: Long = System.currentTimeMillis(),
 ) {
     companion object {
-        const val DEFAULT_TTL = 4          // max 4 hops across relays
-        const val MAX_PAYLOAD_BYTES = 480  // 20 ms of 16kHz 16-bit mono PCM
-        const val MAGIC: Short = 0x4F4F   // "OO" for Over & Out
+        const val DEFAULT_TTL = 4 // max 4 hops across relays
+        const val MAX_PAYLOAD_BYTES = 480 // 20 ms of 16kHz 16-bit mono PCM
+        const val MAGIC: Short = 0x4F4F // "OO" for Over & Out
         const val VERSION: Byte = 1
     }
 

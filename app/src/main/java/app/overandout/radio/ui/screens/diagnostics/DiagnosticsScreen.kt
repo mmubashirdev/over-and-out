@@ -14,12 +14,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -42,7 +40,6 @@ import app.overandout.radio.ui.theme.Background
 import app.overandout.radio.ui.theme.GreenIndicator
 import app.overandout.radio.ui.theme.GreenPrimary
 import app.overandout.radio.ui.theme.OverAndOutTheme
-import app.overandout.radio.ui.theme.SurfacePanel
 import app.overandout.radio.ui.theme.TextPrimary
 import app.overandout.radio.ui.theme.TextSecondary
 
@@ -64,11 +61,11 @@ fun DiagnosticsScreen(
 
     Scaffold(
         containerColor = Background,
-        topBar         = {
+        topBar = {
             OooTopBar(
-                title        = "Diagnostics",
+                title = "Diagnostics",
                 onNavigateUp = onNavigateUp,
-                actions      = {
+                actions = {
                     IconButton(onClick = { /* export diagnostics */ }) {
                         Icon(
                             painterResource(R.drawable.ic_share),
@@ -81,18 +78,19 @@ fun DiagnosticsScreen(
         },
     ) { innerPadding ->
         Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(Background)
-                .padding(innerPadding)
-                .padding(horizontal = 16.dp)
-                .verticalScroll(rememberScrollState()),
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .background(Background)
+                    .padding(innerPadding)
+                    .padding(horizontal = 16.dp)
+                    .verticalScroll(rememberScrollState()),
         ) {
             Spacer(Modifier.height(8.dp))
 
             // ── Network Status ────────────────────────────────────────────
             SectionCard(
-                icon  = painterResource(R.drawable.ic_network),
+                icon = painterResource(R.drawable.ic_network),
                 title = "Network Status",
             ) {
                 Spacer(Modifier.height(10.dp))
@@ -100,30 +98,34 @@ fun DiagnosticsScreen(
                 // Connected row
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    modifier          = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Box(
-                            modifier = Modifier
-                                .size(10.dp)
-                                .background(
-                                    if (state.networkStatus.isConnected) GreenIndicator
-                                    else TextSecondary,
-                                    CircleShape,
-                                ),
+                            modifier =
+                                Modifier
+                                    .size(10.dp)
+                                    .background(
+                                        if (state.networkStatus.isConnected) {
+                                            GreenIndicator
+                                        } else {
+                                            TextSecondary
+                                        },
+                                        CircleShape,
+                                    ),
                         )
                         Spacer(Modifier.width(8.dp))
                         Column {
                             Text(
                                 if (state.networkStatus.isConnected) "Connected" else "Disconnected",
                                 fontWeight = FontWeight.SemiBold,
-                                color      = if (state.networkStatus.isConnected) GreenIndicator else TextSecondary,
-                                fontSize   = 14.sp,
+                                color = if (state.networkStatus.isConnected) GreenIndicator else TextSecondary,
+                                fontSize = 14.sp,
                             )
                             Text(
                                 state.networkStatus.connectionType,
-                                color    = TextSecondary,
+                                color = TextSecondary,
                                 fontSize = 12.sp,
                             )
                         }
@@ -135,22 +137,22 @@ fun DiagnosticsScreen(
 
                 // Metric chips row
                 Row(
-                    modifier              = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     MetricChip(
-                        value    = "${"%.1f".format(state.networkStatus.packetLoss)}%",
-                        label    = "Packet Loss",
+                        value = "${"%.1f".format(state.networkStatus.packetLoss)}%",
+                        label = "Packet Loss",
                         modifier = Modifier.weight(1f),
                     )
                     MetricChip(
-                        value    = "${state.networkStatus.jitterMs} ms",
-                        label    = "Jitter",
+                        value = "${state.networkStatus.jitterMs} ms",
+                        label = "Jitter",
                         modifier = Modifier.weight(1f),
                     )
                     MetricChip(
-                        value    = "${state.networkStatus.latencyMs} ms",
-                        label    = "Latency",
+                        value = "${state.networkStatus.latencyMs} ms",
+                        label = "Latency",
                         modifier = Modifier.weight(1f),
                     )
                 }
@@ -167,15 +169,15 @@ fun DiagnosticsScreen(
 
             // ── Device Info ───────────────────────────────────────────────
             SectionCard(
-                icon  = painterResource(R.drawable.ic_device),
+                icon = painterResource(R.drawable.ic_device),
                 title = "Device Info",
             ) {
                 Spacer(Modifier.height(10.dp))
                 Row(
-                    modifier              = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
-                    DeviceInfoColumn("Model",   state.deviceInfo.model)
+                    DeviceInfoColumn("Model", state.deviceInfo.model)
                     DeviceInfoColumn("Android", state.deviceInfo.androidVersion.toString())
                     DeviceInfoColumn("Battery", "${state.deviceInfo.batteryPercent}% 🔋")
                 }
@@ -186,28 +188,28 @@ fun DiagnosticsScreen(
 
             // ── Transport ─────────────────────────────────────────────────
             SectionCard(
-                icon  = painterResource(R.drawable.ic_transport),
+                icon = painterResource(R.drawable.ic_transport),
                 title = "Transport",
             ) {
                 Spacer(Modifier.height(10.dp))
                 Row(
-                    modifier              = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(32.dp),
                 ) {
                     TransportItem(
-                        label     = "Multicast",
+                        label = "Multicast",
                         available = state.transport.multicastSupported,
-                        badge     = if (state.transport.multicastSupported) "Supported" else "Unavailable",
+                        badge = if (state.transport.multicastSupported) "Supported" else "Unavailable",
                     )
                     TransportItem(
-                        label     = "Wi-Fi Direct",
+                        label = "Wi-Fi Direct",
                         available = state.transport.wifiDirectAvailable,
-                        badge     = if (state.transport.wifiDirectAvailable) "Available" else "Unavailable",
+                        badge = if (state.transport.wifiDirectAvailable) "Available" else "Unavailable",
                     )
                     TransportItem(
-                        label     = "Wi-Fi Aware",
+                        label = "Wi-Fi Aware",
                         available = state.transport.wifiAwareAvailable,
-                        badge     = if (state.transport.wifiAwareAvailable) "Available" else "Unavailable",
+                        badge = if (state.transport.wifiAwareAvailable) "Available" else "Unavailable",
                     )
                 }
                 Spacer(Modifier.height(4.dp))
@@ -219,7 +221,10 @@ fun DiagnosticsScreen(
 }
 
 @Composable
-private fun DeviceInfoColumn(label: String, value: String) {
+private fun DeviceInfoColumn(
+    label: String,
+    value: String,
+) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Text(label, fontSize = 11.sp, color = TextSecondary)
         Text(value, fontWeight = FontWeight.Bold, color = TextPrimary, fontSize = 14.sp)
@@ -238,7 +243,7 @@ private fun TransportItem(
             Text(
                 badge,
                 fontSize = 13.sp,
-                color    = if (available) GreenPrimary else TextSecondary,
+                color = if (available) GreenPrimary else TextSecondary,
             )
             Spacer(Modifier.width(4.dp))
             if (available) {

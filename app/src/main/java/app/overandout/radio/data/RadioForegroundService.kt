@@ -27,7 +27,6 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
-import kotlinx.coroutines.launch
 import java.util.Locale
 import java.util.UUID
 
@@ -50,14 +49,13 @@ import java.util.UUID
  * notification with the active transport type and peer count.
  */
 class RadioForegroundService : Service() {
-
     companion object {
-        private const val TAG             = "RadioForegroundService"
-        const val CHANNEL_ID              = "over_and_out_radio"
-        const val NOTIFICATION_ID         = 1001
-        const val ACTION_PTT_DOWN         = "app.overandout.radio.PTT_DOWN"
-        const val ACTION_PTT_UP           = "app.overandout.radio.PTT_UP"
-        const val ACTION_STOP_SERVICE     = "app.overandout.radio.STOP"
+        private const val TAG = "RadioForegroundService"
+        const val CHANNEL_ID = "over_and_out_radio"
+        const val NOTIFICATION_ID = 1001
+        const val ACTION_PTT_DOWN = "app.overandout.radio.PTT_DOWN"
+        const val ACTION_PTT_UP = "app.overandout.radio.PTT_UP"
+        const val ACTION_STOP_SERVICE = "app.overandout.radio.STOP"
     }
 
     inner class RadioBinder : Binder() {
@@ -65,7 +63,7 @@ class RadioForegroundService : Service() {
     }
 
     private val binder = RadioBinder()
-    private val scope  = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
 
     lateinit var transportManager: TransportManager
         private set
@@ -82,7 +80,11 @@ class RadioForegroundService : Service() {
      * per service instance so all wire traffic correlates correctly.
      */
     val deviceId: String =
-        UUID.randomUUID().toString().take(8).uppercase(Locale.ROOT)
+        UUID
+            .randomUUID()
+            .toString()
+            .take(8)
+            .uppercase(Locale.ROOT)
 
     private var wakeLock: PowerManager.WakeLock? = null
     private var activeChannel = 1
@@ -96,29 +98,39 @@ class RadioForegroundService : Service() {
 
         createNotificationChannel()
 
-        transportManager     = TransportManager(applicationContext, localDeviceId = deviceId)
+        transportManager = TransportManager(applicationContext, localDeviceId = deviceId)
         sessionLogRepository = SessionLogRepository()
-        peerRepository       = PeerRepository(transportManager, sessionLogRepository, deviceId)
+        peerRepository = PeerRepository(transportManager, sessionLogRepository, deviceId)
 
-        audioPipeline = AudioPipeline(
-            transport    = transportManager,
-            localDeviceId = deviceId,
-            onTxEvent    = { durationMs -> sessionLogRepository.logTx(activeChannel, durationMs) },
-            onRxEvent    = { srcId       -> sessionLogRepository.logRx(activeChannel, srcId)     },
-        )
+        audioPipeline =
+            AudioPipeline(
+                transport = transportManager,
+                localDeviceId = deviceId,
+                onTxEvent = { durationMs -> sessionLogRepository.logTx(activeChannel, durationMs) },
+                onRxEvent = { srcId -> sessionLogRepository.logRx(activeChannel, srcId) },
+            )
 
         // Acquire partial wake lock — keeps CPU alive, screen can still sleep
         val pm = getSystemService(POWER_SERVICE) as PowerManager
-        wakeLock = pm.newWakeLock(
-            PowerManager.PARTIAL_WAKE_LOCK,
-            "OverAndOut::RadioWakeLock",
-        ).apply { acquire(12 * 60 * 60 * 1000L /* 12 hours max */) }
+        wakeLock =
+            pm
+                .newWakeLock(
+                    PowerManager.PARTIAL_WAKE_LOCK,
+                    "OverAndOut::RadioWakeLock",
+                ).apply {
+                    // 12 hours max
+                    acquire(12 * 60 * 60 * 1000L)
+                }
     }
 
-    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+    override fun onStartCommand(
+        intent: Intent?,
+        flags: Int,
+        startId: Int,
+    ): Int {
         when (intent?.action) {
-            ACTION_PTT_DOWN   -> audioPipeline.startTransmit()
-            ACTION_PTT_UP     -> audioPipeline.stopTransmit()
+            ACTION_PTT_DOWN -> audioPipeline.startTransmit()
+            ACTION_PTT_UP -> audioPipeline.stopTransmit()
             ACTION_STOP_SERVICE -> stopSelf()
             else -> {
                 // First start: kick off everything (guarded — START_STICKY
@@ -132,7 +144,7 @@ class RadioForegroundService : Service() {
                 }
             }
         }
-        return START_STICKY   // restart if killed
+        return START_STICKY // restart if killed
     }
 
     override fun onBind(intent: Intent?): IBinder = binder
@@ -149,8 +161,10 @@ class RadioForegroundService : Service() {
 
     // ── Public API for bound Activity ──────────────────────────────────────
 
-    fun pttDown()  = audioPipeline.startTransmit()
-    fun pttUp()    = audioPipeline.stopTransmit()
+    fun pttDown() = audioPipeline.startTransmit()
+
+    fun pttUp() = audioPipeline.stopTransmit()
+
     fun setChannel(channel: Int) {
         activeChannel = channel
         audioPipeline.setChannel(channel)
@@ -160,31 +174,37 @@ class RadioForegroundService : Service() {
     // ── Notification ───────────────────────────────────────────────────────
 
     private fun createNotificationChannel() {
-        val ch = NotificationChannel(
-            CHANNEL_ID,
-            "Over & Out Radio",
-            NotificationManager.IMPORTANCE_LOW,
-        ).apply {
-            description = "Radio transport active"
-            setShowBadge(false)
-        }
+        val ch =
+            NotificationChannel(
+                CHANNEL_ID,
+                "Over & Out Radio",
+                NotificationManager.IMPORTANCE_LOW,
+            ).apply {
+                description = "Radio transport active"
+                setShowBadge(false)
+            }
         getSystemService(NotificationManager::class.java).createNotificationChannel(ch)
     }
 
     private fun buildNotification(status: String): Notification {
-        val tapIntent = PendingIntent.getActivity(
-            this, 0,
-            Intent(this, MainActivity::class.java),
-            PendingIntent.FLAG_IMMUTABLE,
-        )
-        val stopIntent = PendingIntent.getService(
-            this, 0,
-            Intent(this, RadioForegroundService::class.java).apply {
-                action = ACTION_STOP_SERVICE
-            },
-            PendingIntent.FLAG_IMMUTABLE,
-        )
-        return NotificationCompat.Builder(this, CHANNEL_ID)
+        val tapIntent =
+            PendingIntent.getActivity(
+                this,
+                0,
+                Intent(this, MainActivity::class.java),
+                PendingIntent.FLAG_IMMUTABLE,
+            )
+        val stopIntent =
+            PendingIntent.getService(
+                this,
+                0,
+                Intent(this, RadioForegroundService::class.java).apply {
+                    action = ACTION_STOP_SERVICE
+                },
+                PendingIntent.FLAG_IMMUTABLE,
+            )
+        return NotificationCompat
+            .Builder(this, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_btn_speak_now)
             .setContentTitle("Over & Out")
             .setContentText(status)
@@ -215,26 +235,31 @@ class RadioForegroundService : Service() {
     }
 
     private fun foregroundServiceType(): Int {
-        fun granted(permission: String) =
-            checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED
+        fun granted(permission: String) = checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED
         val mic = granted(Manifest.permission.RECORD_AUDIO)
-        val bt  = Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
-                  granted(Manifest.permission.BLUETOOTH_CONNECT)
+        val bt =
+            Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
+                granted(Manifest.permission.BLUETOOTH_CONNECT)
         return when {
-            mic && bt -> ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE or
-                        ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE
-            mic       -> ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
-            bt        -> ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE
-            else      -> ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
+            mic && bt ->
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE or
+                    ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE
+            mic -> ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
+            bt -> ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE
+            else -> ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
         }
     }
 
     private fun observeStats() {
-        transportManager.stats.onEach { stats ->
-            val peerCount = transportManager.peers.value.count { it.isOnline }
-            val transport = stats.lastTransport.name.replace('_', ' ').lowercase()
-                .replaceFirstChar { it.uppercase() }
-            updateNotification("$transport · $peerCount peer${if (peerCount == 1) "" else "s"} · ${stats.latencyMs} ms")
-        }.launchIn(scope)
+        transportManager.stats
+            .onEach { stats ->
+                val peerCount = transportManager.peers.value.count { it.isOnline }
+                val transport =
+                    stats.lastTransport.name
+                        .replace('_', ' ')
+                        .lowercase()
+                        .replaceFirstChar { it.uppercase() }
+                updateNotification("$transport · $peerCount peer${if (peerCount == 1) "" else "s"} · ${stats.latencyMs} ms")
+            }.launchIn(scope)
     }
 }

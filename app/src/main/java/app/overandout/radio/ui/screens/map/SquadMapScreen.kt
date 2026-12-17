@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -30,7 +29,6 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -43,7 +41,6 @@ import app.overandout.radio.ui.components.RadioTitleIcon
 import app.overandout.radio.ui.components.SignalBars
 import app.overandout.radio.ui.screens.map.components.MapCanvas
 import app.overandout.radio.ui.theme.Background
-import app.overandout.radio.ui.theme.BorderSubtle
 import app.overandout.radio.ui.theme.GreenPrimary
 import app.overandout.radio.ui.theme.OverAndOutTheme
 import app.overandout.radio.ui.theme.SurfacePanel
@@ -71,15 +68,16 @@ fun SquadMapScreen(
 
     Scaffold(
         containerColor = Background,
-        topBar         = {
+        topBar = {
             SquadMapTopBar(onSettingsClick = onNavigateToDiagnostics)
         },
     ) { innerPadding ->
         Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(Background)
-                .padding(innerPadding),
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .background(Background)
+                    .padding(innerPadding),
         ) {
             // ── Tab row ───────────────────────────────────────────────────
             MapTabRow(
@@ -89,24 +87,27 @@ fun SquadMapScreen(
 
             // ── Map area ──────────────────────────────────────────────────
             Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth()
-                    .background(Color(0xFF2C3E2D)),   // satellite-green placeholder
+                modifier =
+                    Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                        .background(Color(0xFF2C3E2D)),
+                // satellite-green placeholder
             ) {
                 // Map canvas with range rings and peer markers
                 MapCanvas(
-                    peers    = state.peers,
+                    peers = state.peers,
                     modifier = Modifier.fillMaxSize(),
                 )
 
                 // Compass button (top-left)
                 Box(
-                    modifier         = Modifier
-                        .padding(12.dp)
-                        .size(40.dp)
-                        .background(SurfacePanel.copy(alpha = 0.85f), RoundedCornerShape(6.dp))
-                        .align(Alignment.TopStart),
+                    modifier =
+                        Modifier
+                            .padding(12.dp)
+                            .size(40.dp)
+                            .background(SurfacePanel.copy(alpha = 0.85f), RoundedCornerShape(6.dp))
+                            .align(Alignment.TopStart),
                     contentAlignment = Alignment.Center,
                 ) {
                     Text("↑", color = TextPrimary, fontSize = 18.sp, fontWeight = FontWeight.Bold)
@@ -114,9 +115,10 @@ fun SquadMapScreen(
 
                 // Zoom controls (right)
                 Column(
-                    modifier = Modifier
-                        .align(Alignment.CenterEnd)
-                        .padding(end = 8.dp),
+                    modifier =
+                        Modifier
+                            .align(Alignment.CenterEnd)
+                            .padding(end = 8.dp),
                     verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     ZoomButton(label = "+", onClick = { /* zoom in */ })
@@ -126,9 +128,9 @@ fun SquadMapScreen(
 
             // ── Squad info card ───────────────────────────────────────────
             SquadInfoCard(
-                squadName    = state.squadName,
-                onlineCount  = state.onlineCount,
-                signalLevel  = state.signalLevel,
+                squadName = state.squadName,
+                onlineCount = state.onlineCount,
+                signalLevel = state.signalLevel,
             )
         }
     }
@@ -169,15 +171,15 @@ private fun MapTabRow(
 
     ScrollableTabRow(
         selectedTabIndex = selectedIndex,
-        containerColor   = Background,
-        contentColor     = GreenPrimary,
-        edgePadding      = 16.dp,
-        indicator        = { tabPositions ->
+        containerColor = Background,
+        contentColor = GreenPrimary,
+        edgePadding = 16.dp,
+        indicator = { tabPositions ->
             Box(
                 Modifier
                     .tabIndicatorOffset(tabPositions[selectedIndex])
                     .height(2.dp)
-                    .background(GreenPrimary)
+                    .background(GreenPrimary),
             )
         },
         divider = {},
@@ -185,10 +187,10 @@ private fun MapTabRow(
         tabs.forEachIndexed { index, tab ->
             Tab(
                 selected = index == selectedIndex,
-                onClick  = { onTabSelected(tab) },
-                text     = {
+                onClick = { onTabSelected(tab) },
+                text = {
                     Text(
-                        text  = tab.label,
+                        text = tab.label,
                         color = if (index == selectedIndex) GreenPrimary else TextSecondary,
                         fontWeight = if (index == selectedIndex) FontWeight.Bold else FontWeight.Normal,
                     )
@@ -199,12 +201,16 @@ private fun MapTabRow(
 }
 
 @Composable
-private fun ZoomButton(label: String, onClick: () -> Unit) {
+private fun ZoomButton(
+    label: String,
+    onClick: () -> Unit,
+) {
     Box(
-        modifier         = Modifier
-            .size(36.dp)
-            .background(SurfacePanel.copy(alpha = 0.85f), RoundedCornerShape(4.dp))
-            .clickable(onClick = onClick),
+        modifier =
+            Modifier
+                .size(36.dp)
+                .background(SurfacePanel.copy(alpha = 0.85f), RoundedCornerShape(4.dp))
+                .clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         Text(label, color = TextPrimary, fontSize = 20.sp, fontWeight = FontWeight.Bold)
@@ -218,31 +224,32 @@ private fun SquadInfoCard(
     signalLevel: Int,
 ) {
     Row(
-        modifier              = Modifier
-            .fillMaxWidth()
-            .background(SurfacePanel)
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalAlignment     = Alignment.CenterVertically,
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .background(SurfacePanel)
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(
                 painterResource(R.drawable.ic_nav_peers),
                 contentDescription = null,
-                tint               = TextSecondary,
-                modifier           = Modifier.size(28.dp),
+                tint = TextSecondary,
+                modifier = Modifier.size(28.dp),
             )
             Spacer(Modifier.width(10.dp))
             Column {
                 Text(
-                    text       = squadName,
+                    text = squadName,
                     fontWeight = FontWeight.Bold,
-                    color      = TextPrimary,
-                    fontSize   = 15.sp,
+                    color = TextPrimary,
+                    fontSize = 15.sp,
                 )
                 Text(
-                    text     = "$onlineCount Members Online",
-                    color    = TextSecondary,
+                    text = "$onlineCount Members Online",
+                    color = TextSecondary,
                     fontSize = 12.sp,
                 )
             }

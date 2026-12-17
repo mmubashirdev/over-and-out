@@ -49,18 +49,19 @@ class PeerRepository(
     var channel: Int = 1
 
     /** Live peer list including the local device at position 0. */
-    val peers: StateFlow<List<PeerInfo>> = transport.peers
-        .map { remotePeers ->
-            val self = PeerInfo(
-                peerId   = selfId,
-                callsign = "You",
-                isOnline = true,
-                rssi     = 0,
-                seenAtMs = System.currentTimeMillis(),
-            )
-            listOf(self) + remotePeers.filter { it.peerId != selfId }
-        }
-        .stateIn(scope, SharingStarted.Eagerly, listOf())
+    val peers: StateFlow<List<PeerInfo>> =
+        transport.peers
+            .map { remotePeers ->
+                val self =
+                    PeerInfo(
+                        peerId = selfId,
+                        callsign = "You",
+                        isOnline = true,
+                        rssi = 0,
+                        seenAtMs = System.currentTimeMillis(),
+                    )
+                listOf(self) + remotePeers.filter { it.peerId != selfId }
+            }.stateIn(scope, SharingStarted.Eagerly, listOf())
 
     init {
         scope.launch { pingLoop() }
@@ -72,12 +73,12 @@ class PeerRepository(
     fun radioCheck() {
         transport.send(
             Packet(
-                id        = UUID.randomUUID().toString().take(8),
-                srcId     = selfId,
-                seqNo     = System.currentTimeMillis().toInt(),
-                channel   = channel,
-                type      = PacketType.PING,
-            )
+                id = UUID.randomUUID().toString().take(8),
+                srcId = selfId,
+                seqNo = System.currentTimeMillis().toInt(),
+                channel = channel,
+                type = PacketType.PING,
+            ),
         )
     }
 

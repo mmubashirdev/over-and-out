@@ -7,7 +7,6 @@ import android.media.AudioTrack
 import android.media.MediaRecorder
 import android.util.Log
 import app.overandout.core.Packet
-import app.overandout.core.PacketCodec
 import app.overandout.core.PacketType
 import app.overandout.radio.data.transport.TransportManager
 import kotlinx.coroutines.CoroutineScope
@@ -53,20 +52,20 @@ class AudioPipeline(
     private val onRxEvent: (srcId: String) -> Unit = {},
 ) {
     companion object {
-        private const val TAG           = "AudioPipeline"
-        const val SAMPLE_RATE           = 16_000     // Hz
-        const val CHANNEL_IN            = AudioFormat.CHANNEL_IN_MONO
-        const val CHANNEL_OUT           = AudioFormat.CHANNEL_OUT_MONO
-        const val ENCODING              = AudioFormat.ENCODING_PCM_16BIT
-        const val FRAME_MS              = 20         // ms per captured frame
-        const val FRAME_SAMPLES         = SAMPLE_RATE * FRAME_MS / 1000   // 320
-        const val FRAME_BYTES           = FRAME_SAMPLES * 2               // 640
-        const val JITTER_BUFFER_FRAMES  = 4
+        private const val TAG = "AudioPipeline"
+        const val SAMPLE_RATE = 16_000 // Hz
+        const val CHANNEL_IN = AudioFormat.CHANNEL_IN_MONO
+        const val CHANNEL_OUT = AudioFormat.CHANNEL_OUT_MONO
+        const val ENCODING = AudioFormat.ENCODING_PCM_16BIT
+        const val FRAME_MS = 20 // ms per captured frame
+        const val FRAME_SAMPLES = SAMPLE_RATE * FRAME_MS / 1000 // 320
+        const val FRAME_BYTES = FRAME_SAMPLES * 2 // 640
+        const val JITTER_BUFFER_FRAMES = 4
     }
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
-    private val _isTx = AtomicBoolean(false)
+    private val isTransmitting = AtomicBoolean(false)
 
     private val _txActive = MutableStateFlow(false)
     val txActive: StateFlow<Boolean> = _txActive.asStateFlow()
@@ -80,25 +79,27 @@ class AudioPipeline(
     private var audioTrack: AudioTrack? = null
 
     private val seqCounter = AtomicInteger(0)
-    private var txStartMs  = 0L
+    private var txStartMs = 0L
     private var activeChannel = 1
 
     // Jitter buffer: a simple ArrayDeque of raw PCM frames
     private val jitterBuffer = ArrayDeque<ByteArray>(JITTER_BUFFER_FRAMES * 2)
 
-    fun setChannel(channel: Int) { activeChannel = channel }
+    fun setChannel(channel: Int) {
+        activeChannel = channel
+    }
 
     // ── PTT start (called on button press) ────────────────────────────────
 
     fun startTransmit() {
-        if (_isTx.getAndSet(true)) return
+        if (isTransmitting.getAndSet(true)) return
         _txActive.value = true
         txStartMs = System.currentTimeMillis()
         captureJob = scope.launch { captureLoop() }
     }
 
     fun stopTransmit() {
-        if (!_isTx.getAndSet(false)) return
+        if (!isTransmitting.getAndSet(false)) return
         captureJob?.cancel()
         captureJob = null
         runCatching { audioRecord?.stop() }
@@ -134,29 +135,33 @@ class AudioPipeline(
     // ── Capture loop ───────────────────────────────────────────────────────
 
     private fun captureLoop() {
-        if (!_isTx.get()) return   // PTT was released before the loop started
+        if (!isTransmitting.get()) return // PTT was released before the loop started
 
         val minBuf = AudioRecord.getMinBufferSize(SAMPLE_RATE, CHANNEL_IN, ENCODING)
         val bufSize = maxOf(minBuf, FRAME_BYTES * 4)
 
-        val recorder = try {
-            AudioRecord(
-                MediaRecorder.AudioSource.VOICE_COMMUNICATION,
-                SAMPLE_RATE, CHANNEL_IN, ENCODING, bufSize,
-            ).also { audioRecord = it }
-        } catch (e: Exception) {
-            // SecurityException when RECORD_AUDIO is denied, or device without mic
-            Log.e(TAG, "AudioRecord failed: ${e.message}")
-            _isTx.set(false)
-            _txActive.value = false
-            return
-        }
+        val recorder =
+            try {
+                AudioRecord(
+                    MediaRecorder.AudioSource.VOICE_COMMUNICATION,
+                    SAMPLE_RATE,
+                    CHANNEL_IN,
+                    ENCODING,
+                    bufSize,
+                ).also { audioRecord = it }
+            } catch (e: Exception) {
+                // SecurityException when RECORD_AUDIO is denied, or device without mic
+                Log.e(TAG, "AudioRecord failed: ${e.message}")
+                isTransmitting.set(false)
+                _txActive.value = false
+                return
+            }
 
         if (recorder.state != AudioRecord.STATE_INITIALIZED) {
             Log.e(TAG, "AudioRecord init failed")
             runCatching { recorder.release() }
             if (audioRecord === recorder) audioRecord = null
-            _isTx.set(false)
+            isTransmitting.set(false)
             _txActive.value = false
             return
         }
@@ -167,21 +172,22 @@ class AudioPipeline(
 
         val frame = ByteArray(FRAME_BYTES)
         try {
-            while (_isTx.get()) {
+            while (isTransmitting.get()) {
                 val read = recorder.read(frame, 0, FRAME_BYTES)
-                if (read < 0) break          // ERROR_* — recorder stopped/lost
+                if (read < 0) break // ERROR_* — recorder stopped/lost
                 if (read == 0) continue
 
-                val pkt = Packet(
-                    id        = UUID.randomUUID().toString().take(8),
-                    srcId     = localDeviceId,
-                    seqNo     = seqCounter.getAndIncrement(),
-                    channel   = activeChannel,
-                    type      = PacketType.AUDIO,
-                    ttl       = Packet.DEFAULT_TTL,
-                    payload   = frame.copyOf(read),
-                    timestampMs = System.currentTimeMillis(),
-                )
+                val pkt =
+                    Packet(
+                        id = UUID.randomUUID().toString().take(8),
+                        srcId = localDeviceId,
+                        seqNo = seqCounter.getAndIncrement(),
+                        channel = activeChannel,
+                        type = PacketType.AUDIO,
+                        ttl = Packet.DEFAULT_TTL,
+                        payload = frame.copyOf(read),
+                        timestampMs = System.currentTimeMillis(),
+                    )
                 transport.send(pkt)
             }
         } finally {
@@ -200,28 +206,30 @@ class AudioPipeline(
 
         // USAGE_MEDIA routes playback to the loudspeaker at media volume —
         // USAGE_VOICE_COMMUNICATION would go to the earpiece like a phone call.
-        val track = try {
-            AudioTrack.Builder()
-                .setAudioAttributes(
-                    AudioAttributes.Builder()
-                        .setUsage(AudioAttributes.USAGE_MEDIA)
-                        .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
-                        .build()
-                )
-                .setAudioFormat(
-                    AudioFormat.Builder()
-                        .setSampleRate(SAMPLE_RATE)
-                        .setChannelMask(CHANNEL_OUT)
-                        .setEncoding(ENCODING)
-                        .build()
-                )
-                .setBufferSizeInBytes(bufSize)
-                .setTransferMode(AudioTrack.MODE_STREAM)
-                .build()
-        } catch (e: Exception) {
-            Log.e(TAG, "AudioTrack init failed: ${e.message}")
-            return
-        }.also { audioTrack = it }
+        val track =
+            try {
+                AudioTrack
+                    .Builder()
+                    .setAudioAttributes(
+                        AudioAttributes
+                            .Builder()
+                            .setUsage(AudioAttributes.USAGE_MEDIA)
+                            .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                            .build(),
+                    ).setAudioFormat(
+                        AudioFormat
+                            .Builder()
+                            .setSampleRate(SAMPLE_RATE)
+                            .setChannelMask(CHANNEL_OUT)
+                            .setEncoding(ENCODING)
+                            .build(),
+                    ).setBufferSizeInBytes(bufSize)
+                    .setTransferMode(AudioTrack.MODE_STREAM)
+                    .build()
+            } catch (e: Exception) {
+                Log.e(TAG, "AudioTrack init failed: ${e.message}")
+                return
+            }.also { audioTrack = it }
 
         track.play()
         Log.d(TAG, "RX playback started")
@@ -230,25 +238,27 @@ class AudioPipeline(
             // Paced drain: pops one 20 ms frame per tick so the collect loop is
             // never blocked by AudioTrack backpressure, and the buffer fully
             // empties after a transmission ends (no clipped tail audio).
-            val drain = launch {
-                while (isActive) {
-                    delay(FRAME_MS.toLong())
-                    val frame = synchronized(jitterBuffer) {
-                        if (jitterBuffer.isEmpty()) null else jitterBuffer.removeFirst()
-                    }
-                    if (frame != null) {
-                        runCatching { track.write(frame, 0, frame.size) }
-                    } else if (_rxActive.value) {
-                        _rxActive.value = false
+            val drain =
+                launch {
+                    while (isActive) {
+                        delay(FRAME_MS.toLong())
+                        val frame =
+                            synchronized(jitterBuffer) {
+                                if (jitterBuffer.isEmpty()) null else jitterBuffer.removeFirst()
+                            }
+                        if (frame != null) {
+                            runCatching { track.write(frame, 0, frame.size) }
+                        } else if (_rxActive.value) {
+                            _rxActive.value = false
+                        }
                     }
                 }
-            }
 
             try {
                 transport.inbound.collect { pkt ->
                     if (pkt.type != PacketType.AUDIO) return@collect
                     if (pkt.channel != activeChannel) return@collect
-                    if (pkt.srcId == localDeviceId) return@collect   // our own echo
+                    if (pkt.srcId == localDeviceId) return@collect // our own echo
 
                     // Rising edge of an RX burst → one event per transmission,
                     // not one per 20 ms frame (keeps the session log readable).

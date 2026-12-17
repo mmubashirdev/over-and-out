@@ -52,11 +52,11 @@ fun SettingsScreen(
 
     Scaffold(
         containerColor = Background,
-        topBar         = {
+        topBar = {
             OooTopBar(
-                title        = "Settings",
+                title = "Settings",
                 onNavigateUp = onNavigateUp,
-                actions      = {
+                actions = {
                     IconButton(onClick = { /* search settings */ }) {
                         Icon(
                             painterResource(R.drawable.ic_search),
@@ -69,49 +69,52 @@ fun SettingsScreen(
         },
     ) { innerPadding ->
         Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(Background)
-                .padding(innerPadding)
-                .padding(horizontal = 16.dp)
-                .verticalScroll(rememberScrollState()),
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .background(Background)
+                    .padding(innerPadding)
+                    .padding(horizontal = 16.dp)
+                    .verticalScroll(rememberScrollState()),
         ) {
             Spacer(Modifier.height(8.dp))
 
             // ── 1. Radio Settings ─────────────────────────────────────────
             SectionCard(
-                icon  = painterResource(R.drawable.ic_waveform),
+                icon = painterResource(R.drawable.ic_waveform),
                 title = "Radio Settings",
             ) {
                 SettingsRow(
-                    label    = "Channel Scan",
-                    trailing = SettingsTrailing.Toggle(
-                        checked        = state.channelScanEnabled,
-                        onCheckedChange = viewModel::setChannelScan,
-                    ),
+                    label = "Channel Scan",
+                    trailing =
+                        SettingsTrailing.Toggle(
+                            checked = state.channelScanEnabled,
+                            onCheckedChange = viewModel::setChannelScan,
+                        ),
                 )
                 SettingsRow(
-                    label    = "Scan List",
+                    label = "Scan List",
                     trailing = SettingsTrailing.Value(state.scanList),
                 )
                 SettingsRow(
-                    label    = "Priority Channel",
+                    label = "Priority Channel",
                     trailing = SettingsTrailing.Value("CH %02d".format(state.priorityChannel)),
                 )
                 SettingsRow(
-                    label    = "Hang Time",
+                    label = "Hang Time",
                     trailing = SettingsTrailing.Value("${state.hangTimeSeconds} sec"),
                 )
                 SettingsRow(
-                    label    = "TOT (Time-out Timer)",
+                    label = "TOT (Time-out Timer)",
                     trailing = SettingsTrailing.Value("${state.totSeconds} sec"),
                 )
                 SettingsRow(
-                    label       = "Busy Lockout",
-                    trailing    = SettingsTrailing.Toggle(
-                        checked         = state.busyLockout,
-                        onCheckedChange = viewModel::setBusyLockout,
-                    ),
+                    label = "Busy Lockout",
+                    trailing =
+                        SettingsTrailing.Toggle(
+                            checked = state.busyLockout,
+                            onCheckedChange = viewModel::setBusyLockout,
+                        ),
                     showDivider = false,
                 )
             }
@@ -120,35 +123,37 @@ fun SettingsScreen(
 
             // ── 2. Audio ──────────────────────────────────────────────────
             SectionCard(
-                icon  = painterResource(R.drawable.ic_volume),
+                icon = painterResource(R.drawable.ic_volume),
                 title = "Audio",
             ) {
                 SettingsRow(
-                    label    = "Squelch Level",
+                    label = "Squelch Level",
                     trailing = SettingsTrailing.Value(state.squelchLevel),
                 )
                 // Cue Volume slider row
                 SettingsRow(
-                    label    = "Cue Volume",
+                    label = "Cue Volume",
                     trailing = SettingsTrailing.None,
                     showDivider = false,
                 )
                 Slider(
-                    value         = state.cueVolume,
+                    value = state.cueVolume,
                     onValueChange = viewModel::setCueVolume,
-                    modifier      = Modifier.padding(vertical = 4.dp),
-                    colors        = SliderDefaults.colors(
-                        thumbColor           = GreenPrimary,
-                        activeTrackColor     = GreenPrimary,
-                        inactiveTrackColor   = TextSecondary.copy(alpha = 0.3f),
-                    ),
+                    modifier = Modifier.padding(vertical = 4.dp),
+                    colors =
+                        SliderDefaults.colors(
+                            thumbColor = GreenPrimary,
+                            activeTrackColor = GreenPrimary,
+                            inactiveTrackColor = TextSecondary.copy(alpha = 0.3f),
+                        ),
                 )
                 SettingsRow(
-                    label       = "Voice Filter",
-                    trailing    = SettingsTrailing.Toggle(
-                        checked         = state.voiceFilter,
-                        onCheckedChange = viewModel::setVoiceFilter,
-                    ),
+                    label = "Voice Filter",
+                    trailing =
+                        SettingsTrailing.Toggle(
+                            checked = state.voiceFilter,
+                            onCheckedChange = viewModel::setVoiceFilter,
+                        ),
                     showDivider = false,
                 )
             }
@@ -157,25 +162,27 @@ fun SettingsScreen(
 
             // ── 3. Network & Transport ───────────────────────────────────
             SectionCard(
-                icon  = painterResource(R.drawable.ic_network),
+                icon = painterResource(R.drawable.ic_network),
                 title = "Network & Transport",
             ) {
                 SettingsRow(
-                    label    = "Wi-Fi Network",
+                    label = "Wi-Fi Network",
                     trailing = SettingsTrailing.Value(state.wifiSsid ?: "Not connected"),
                 )
                 SettingsRow(
-                    label    = "Wi-Fi Aware (NAN)",
-                    trailing = SettingsTrailing.Value(
-                        if (state.wifiAwareAvailable) "Available" else "Unavailable",
-                    ),
+                    label = "Wi-Fi Aware (NAN)",
+                    trailing =
+                        SettingsTrailing.Value(
+                            if (state.wifiAwareAvailable) "Available" else "Unavailable",
+                        ),
                 )
                 SettingsRow(
-                    label    = "Phone Relay",
-                    trailing = SettingsTrailing.Toggle(
-                        checked         = state.phoneRelayEnabled,
-                        onCheckedChange = viewModel::setPhoneRelay,
-                    ),
+                    label = "Phone Relay",
+                    trailing =
+                        SettingsTrailing.Toggle(
+                            checked = state.phoneRelayEnabled,
+                            onCheckedChange = viewModel::setPhoneRelay,
+                        ),
                     showDivider = false,
                 )
             }
@@ -184,19 +191,20 @@ fun SettingsScreen(
 
             // ── 4. Appearance ─────────────────────────────────────────────
             SectionCard(
-                icon  = painterResource(R.drawable.ic_appearance),
+                icon = painterResource(R.drawable.ic_appearance),
                 title = "Appearance",
             ) {
                 SettingsRow(
-                    label    = "Theme",
+                    label = "Theme",
                     trailing = SettingsTrailing.Value(state.theme),
                 )
                 SettingsRow(
-                    label       = "Vibration",
-                    trailing    = SettingsTrailing.Toggle(
-                        checked         = state.vibration,
-                        onCheckedChange = viewModel::setVibration,
-                    ),
+                    label = "Vibration",
+                    trailing =
+                        SettingsTrailing.Toggle(
+                            checked = state.vibration,
+                            onCheckedChange = viewModel::setVibration,
+                        ),
                     showDivider = false,
                 )
             }

@@ -2,7 +2,6 @@ package app.overandout.radio.data.transport
 
 import android.content.Context
 import android.net.wifi.WifiManager
-import android.util.Log
 import app.overandout.core.Packet
 import app.overandout.core.PeerInfo
 import app.overandout.core.TransportChannel
@@ -11,7 +10,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -19,12 +17,10 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.merge
-import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.update
-import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.launch
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * Orchestrates all transport channels and exposes a single send/receive surface.
@@ -50,8 +46,10 @@ import kotlinx.coroutines.launch
  * # Stats
  * [stats] is a [StateFlow<TransportStats>] updated on every inbound packet.
  */
-class TransportManager(context: Context, private val localDeviceId: String = "") {
-
+class TransportManager(
+    context: Context,
+    private val localDeviceId: String = "",
+) {
     companion object {
         private const val TAG = "TransportManager"
     }
@@ -59,13 +57,14 @@ class TransportManager(context: Context, private val localDeviceId: String = "")
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     val wifiDirect = WifiDirectTransport(context)
-    val wifiAware  = WifiAwareTransport(context, localDeviceId)
-    val udpMesh    = UdpMeshTransport(context)
-    val relay      = RelayPhoneTransport()
-    val lora       = LoRaBridgeTransport(context)
+    val wifiAware = WifiAwareTransport(context, localDeviceId)
+    val udpMesh = UdpMeshTransport(context)
+    val relay = RelayPhoneTransport()
+    val lora = LoRaBridgeTransport(context)
 
-    private val wifiManager = context.applicationContext
-        .getSystemService(Context.WIFI_SERVICE) as? WifiManager
+    private val wifiManager =
+        context.applicationContext
+            .getSystemService(Context.WIFI_SERVICE) as? WifiManager
 
     /** SSID of the Wi-Fi network we're currently on (e.g. "LGU-Students"). */
     private val _wifiSsid = MutableStateFlow<String?>(null)
@@ -128,7 +127,10 @@ class TransportManager(context: Context, private val localDeviceId: String = "")
         // Merge peer lists
         scope.launch {
             combine(
-                wifiDirect.peers, udpMesh.peers, lora.peers, wifiAware.peers,
+                wifiDirect.peers,
+                udpMesh.peers,
+                lora.peers,
+                wifiAware.peers,
             ) { wdPeers, udpPeers, loraPeers, awarePeers ->
                 mergePeers(wdPeers, udpPeers, loraPeers, awarePeers)
             }.collect { merged ->
@@ -163,7 +165,10 @@ class TransportManager(context: Context, private val localDeviceId: String = "")
 
     // ── Internal helpers ───────────────────────────────────────────────────
 
-    private fun sendOnTransports(packet: Packet, skipLora: Boolean) {
+    private fun sendOnTransports(
+        packet: Packet,
+        skipLora: Boolean,
+    ) {
         wifiDirect.send(packet)
         wifiAware.send(packet)
         udpMesh.send(packet)
@@ -175,11 +180,14 @@ class TransportManager(context: Context, private val localDeviceId: String = "")
     /** Polls the current Wi-Fi SSID so Settings/Diagnostics can display it. */
     private suspend fun ssidLoop() {
         while (true) {
-            _wifiSsid.value = runCatching {
-                wifiManager?.connectionInfo?.ssid
-                    ?.removeSurrounding("\"")
-                    ?.takeIf { it.isNotBlank() && it != "<unknown ssid>" }
-            }.getOrNull()
+            _wifiSsid.value =
+                runCatching {
+                    wifiManager
+                        ?.connectionInfo
+                        ?.ssid
+                        ?.removeSurrounding("\"")
+                        ?.takeIf { it.isNotBlank() && it != "<unknown ssid>" }
+                }.getOrNull()
             delay(10_000)
         }
     }
@@ -202,10 +210,11 @@ class TransportManager(context: Context, private val localDeviceId: String = "")
     }
 
     private fun updateActiveTransport(peers: List<PeerInfo>) {
-        val best = peers
-            .filter { it.isOnline }
-            .maxByOrNull { it.rssi ?: Int.MIN_VALUE }
-            ?.transport ?: TransportChannel.NONE
+        val best =
+            peers
+                .filter { it.isOnline }
+                .maxByOrNull { it.rssi ?: Int.MIN_VALUE }
+                ?.transport ?: TransportChannel.NONE
         _activeTransport.value = best
     }
 
@@ -215,11 +224,11 @@ class TransportManager(context: Context, private val localDeviceId: String = "")
         _stats.update { s ->
             val newSamples = (s.latencySamples + latency.toFloat()).takeLast(50)
             s.copy(
-                lastTransport    = pkt.transport,
-                rssi             = pkt.rssi,
-                latencyMs        = latency,
-                latencySamples   = newSamples,
-                packetsReceived  = s.packetsReceived + 1,
+                lastTransport = pkt.transport,
+                rssi = pkt.rssi,
+                latencyMs = latency,
+                latencySamples = newSamples,
+                packetsReceived = s.packetsReceived + 1,
             )
         }
         _activeTransport.value = pkt.transport
@@ -230,13 +239,13 @@ class TransportManager(context: Context, private val localDeviceId: String = "")
  * Live transport metrics exposed to [DiagnosticsViewModel].
  */
 data class TransportStats(
-    val lastTransport:   TransportChannel = TransportChannel.NONE,
-    val rssi:            Int?             = null,
-    val latencyMs:       Int              = 0,
-    val latencySamples:  List<Float>      = emptyList(),
-    val packetsReceived: Long             = 0L,
-    val packetLoss:      Double           = 0.0,
-    val jitterMs:        Int              = 0,
+    val lastTransport: TransportChannel = TransportChannel.NONE,
+    val rssi: Int? = null,
+    val latencyMs: Int = 0,
+    val latencySamples: List<Float> = emptyList(),
+    val packetsReceived: Long = 0L,
+    val packetLoss: Double = 0.0,
+    val jitterMs: Int = 0,
 )
 
 /** Needed because LoRaBridgeTransport.MAX_LORA_PAYLOAD is a companion const. */

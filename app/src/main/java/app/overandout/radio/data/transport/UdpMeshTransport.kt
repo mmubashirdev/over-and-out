@@ -52,26 +52,27 @@ import java.net.SocketException
  * power-save from dropping packets).  Hardware TX power is ultimately fixed
  * by the RF driver and regulatory domain; we work at the software level.
  */
-class UdpMeshTransport(private val context: Context) {
-
+class UdpMeshTransport(
+    private val context: Context,
+) {
     companion object {
         private const val TAG = "UdpMeshTransport"
 
         // Multicast group — 239.255.0.0/16 is "site-local" administratively scoped
         // multicast; most managed switches forward it within a building.
         const val MULTICAST_GROUP = "239.255.37.42"
-        const val MULTICAST_PORT  = 5353        // piggybacks on mDNS port pass-through
+        const val MULTICAST_PORT = 5353 // piggybacks on mDNS port pass-through
 
         // Fallback broadcast port (we try both)
-        const val BROADCAST_PORT  = 5354
+        const val BROADCAST_PORT = 5354
 
-        const val MAX_DATAGRAM = 1500           // safe UDP payload under typical MTU
-        const val RELAY_DELAY_MS = 20L          // ms to wait before forwarding a relayed pkt
+        const val MAX_DATAGRAM = 1500 // safe UDP payload under typical MTU
+        const val RELAY_DELAY_MS = 20L // ms to wait before forwarding a relayed pkt
     }
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
-    private val _peers   = MutableStateFlow<List<PeerInfo>>(emptyList())
+    private val _peers = MutableStateFlow<List<PeerInfo>>(emptyList())
     val peers: StateFlow<List<PeerInfo>> = _peers.asStateFlow()
 
     private val _inbound = MutableSharedFlow<Packet>(extraBufferCapacity = 128)
@@ -80,8 +81,9 @@ class UdpMeshTransport(private val context: Context) {
     // Track already-seen packet IDs to avoid re-forwarding our own relayed copies
     private val seenIds = LinkedHashMap<String, Long>(512, 0.75f, true)
 
-    private val wifiManager = context.applicationContext
-        .getSystemService(Context.WIFI_SERVICE) as WifiManager
+    private val wifiManager =
+        context.applicationContext
+            .getSystemService(Context.WIFI_SERVICE) as WifiManager
     private val multicastLock: WifiManager.MulticastLock =
         wifiManager.createMulticastLock("OooUdpMesh").apply { setReferenceCounted(true) }
 
@@ -115,10 +117,10 @@ class UdpMeshTransport(private val context: Context) {
     private fun listenMulticast() {
         try {
             val group = InetAddress.getByName(MULTICAST_GROUP)
-            val sock  = MulticastSocket(MULTICAST_PORT).also { multicastSocket = it }
+            val sock = MulticastSocket(MULTICAST_PORT).also { multicastSocket = it }
             sock.joinGroup(group)
-            sock.timeToLive = Packet.DEFAULT_TTL      // IP-layer TTL = 4 hops
-            sock.loopbackMode = false                  // don't receive our own multicasts
+            sock.timeToLive = Packet.DEFAULT_TTL // IP-layer TTL = 4 hops
+            sock.loopbackMode = false // don't receive our own multicasts
 
             val buf = ByteArray(MAX_DATAGRAM)
             val dgram = DatagramPacket(buf, buf.size)
@@ -128,8 +130,9 @@ class UdpMeshTransport(private val context: Context) {
                 handleDatagram(dgram, TransportChannel.UDP_MESH)
             }
         } catch (e: SocketException) {
-            if (e.message?.contains("closed") == false)
+            if (e.message?.contains("closed") == false) {
                 Log.w(TAG, "Multicast socket error: ${e.message}")
+            }
         } catch (e: Exception) {
             Log.e(TAG, "Multicast listener died: ${e.message}", e)
         }
@@ -139,13 +142,16 @@ class UdpMeshTransport(private val context: Context) {
 
     private fun listenBroadcast() {
         try {
-            val sock = java.net.DatagramSocket(null).apply {
-                reuseAddress = true
-                broadcast    = true
-                bind(InetSocketAddress(BROADCAST_PORT))
-            }.also { broadcastSocket = it }
+            val sock =
+                java.net
+                    .DatagramSocket(null)
+                    .apply {
+                        reuseAddress = true
+                        broadcast = true
+                        bind(InetSocketAddress(BROADCAST_PORT))
+                    }.also { broadcastSocket = it }
 
-            val buf   = ByteArray(MAX_DATAGRAM)
+            val buf = ByteArray(MAX_DATAGRAM)
             val dgram = DatagramPacket(buf, buf.size)
             Log.d(TAG, "Broadcast listening on port $BROADCAST_PORT")
             while (!sock.isClosed) {
@@ -153,8 +159,9 @@ class UdpMeshTransport(private val context: Context) {
                 handleDatagram(dgram, TransportChannel.UDP_MESH)
             }
         } catch (e: SocketException) {
-            if (e.message?.contains("closed") == false)
+            if (e.message?.contains("closed") == false) {
                 Log.w(TAG, "Broadcast socket error: ${e.message}")
+            }
         } catch (e: Exception) {
             Log.e(TAG, "Broadcast listener died: ${e.message}", e)
         }
@@ -162,29 +169,33 @@ class UdpMeshTransport(private val context: Context) {
 
     // ── Packet handling and relay ──────────────────────────────────────────
 
-    private fun handleDatagram(dgram: DatagramPacket, via: TransportChannel) {
+    private fun handleDatagram(
+        dgram: DatagramPacket,
+        via: TransportChannel,
+    ) {
         val bytes = dgram.data.copyOf(dgram.length)
-        val pkt   = PacketCodec.decode(bytes) ?: return
-        val key   = "${pkt.srcId}:${pkt.seqNo}"
+        val pkt = PacketCodec.decode(bytes) ?: return
+        val key = "${pkt.srcId}:${pkt.seqNo}"
 
         synchronized(seenIds) {
-            if (seenIds.containsKey(key)) return   // duplicate — drop
+            if (seenIds.containsKey(key)) return // duplicate — drop
             seenIds[key] = System.currentTimeMillis()
             if (seenIds.size > 512) seenIds.entries.firstOrNull()?.let { seenIds.remove(it.key) }
         }
 
         val senderIp = dgram.address.hostAddress ?: "unknown"
-        val received = pkt.copy(
-            transport = via,
-            rssi      = estimateRssi(),            // platform RSSI fallback
-        )
+        val received =
+            pkt.copy(
+                transport = via,
+                rssi = estimateRssi(), // platform RSSI fallback
+            )
         _inbound.tryEmit(received)
         updatePeer(received, senderIp)
 
         // ── Relay: re-transmit with TTL-1 if we can still forward ───────────
         if (pkt.ttl > 1) {
             scope.launch {
-                kotlinx.coroutines.delay(RELAY_DELAY_MS)   // small jitter avoids collision
+                kotlinx.coroutines.delay(RELAY_DELAY_MS) // small jitter avoids collision
                 val relayed = pkt.copy(ttl = pkt.ttl - 1)
                 val encoded = PacketCodec.encode(relayed)
                 sendMulticast(encoded)
@@ -197,7 +208,7 @@ class UdpMeshTransport(private val context: Context) {
 
     private fun sendMulticast(bytes: ByteArray) {
         try {
-            val sock  = multicastSocket ?: return
+            val sock = multicastSocket ?: return
             val group = InetAddress.getByName(MULTICAST_GROUP)
             val dgram = DatagramPacket(bytes, bytes.size, group, MULTICAST_PORT)
             sock.send(dgram)
@@ -208,9 +219,9 @@ class UdpMeshTransport(private val context: Context) {
 
     private fun sendBroadcast(bytes: ByteArray) {
         try {
-            val sock      = broadcastSocket ?: return
+            val sock = broadcastSocket ?: return
             val broadcast = getBroadcastAddress() ?: InetAddress.getByName("255.255.255.255")
-            val dgram     = DatagramPacket(bytes, bytes.size, broadcast, BROADCAST_PORT)
+            val dgram = DatagramPacket(bytes, bytes.size, broadcast, BROADCAST_PORT)
             sock.send(dgram)
         } catch (e: Exception) {
             Log.w(TAG, "Broadcast send failed: ${e.message}")
@@ -223,19 +234,21 @@ class UdpMeshTransport(private val context: Context) {
      * Returns the IPv4 directed broadcast address for the first active Wi-Fi
      * network interface (e.g. 192.168.1.255 for a /24 network).
      */
-    private fun getBroadcastAddress(): InetAddress? {
-        return try {
-            NetworkInterface.getNetworkInterfaces()
+    private fun getBroadcastAddress(): InetAddress? =
+        try {
+            NetworkInterface
+                .getNetworkInterfaces()
                 ?.asSequence()
                 ?.filter { it.isUp && !it.isLoopback }
                 ?.flatMap { iface ->
-                    iface.interfaceAddresses.asSequence()
+                    iface.interfaceAddresses
+                        .asSequence()
                         .filter { ia -> ia.address is java.net.Inet4Address }
-                }
-                ?.mapNotNull { it.broadcast }
+                }?.mapNotNull { it.broadcast }
                 ?.firstOrNull()
-        } catch (e: Exception) { null }
-    }
+        } catch (e: Exception) {
+            null
+        }
 
     /** Reads the current RSSI from WifiManager. Returns null if not on Wi-Fi. */
     private fun estimateRssi(): Int? {
@@ -243,18 +256,22 @@ class UdpMeshTransport(private val context: Context) {
         return if (info.rssi == -127) null else info.rssi
     }
 
-    private fun updatePeer(pkt: Packet, senderIp: String) {
+    private fun updatePeer(
+        pkt: Packet,
+        senderIp: String,
+    ) {
         val current = _peers.value.toMutableList()
-        val idx     = current.indexOfFirst { it.peerId == pkt.srcId }
-        val updated = PeerInfo(
-            peerId    = pkt.srcId,
-            callsign  = pkt.srcId,          // real callsign resolved later
-            transport = pkt.transport,
-            rssi      = pkt.rssi,
-            seenAtMs  = System.currentTimeMillis(),
-            channel   = pkt.channel,
-            isOnline  = true,
-        )
+        val idx = current.indexOfFirst { it.peerId == pkt.srcId }
+        val updated =
+            PeerInfo(
+                peerId = pkt.srcId,
+                callsign = pkt.srcId, // real callsign resolved later
+                transport = pkt.transport,
+                rssi = pkt.rssi,
+                seenAtMs = System.currentTimeMillis(),
+                channel = pkt.channel,
+                isOnline = true,
+            )
         if (idx >= 0) current[idx] = updated else current.add(updated)
         _peers.value = current
     }
