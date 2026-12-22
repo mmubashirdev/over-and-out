@@ -17,6 +17,9 @@ captures/
 *.apk
 output-metadata.json
 
+# Visual Studio
+.vs/
+
 # IntelliJ
 *.iml
 .idea/
