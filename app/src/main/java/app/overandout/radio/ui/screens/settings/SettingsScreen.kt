@@ -105,6 +105,14 @@ fun SettingsScreen(
                     trailing = SettingsTrailing.Value("${state.hangTimeSeconds} sec"),
                 )
                 SettingsRow(
+                    label = "Heartbeat",
+                    trailing =
+                        SettingsTrailing.Value(
+                            text = state.heartbeatLabel,
+                            onClick = viewModel::cycleHeartbeat,
+                        ),
+                )
+                SettingsRow(
                     label = "TOT (Time-out Timer)",
                     trailing = SettingsTrailing.Value("${state.totSeconds} sec"),
                 )

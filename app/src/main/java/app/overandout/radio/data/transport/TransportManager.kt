@@ -61,6 +61,7 @@ class TransportManager(
     val udpMesh = UdpMeshTransport(context)
     val relay = RelayPhoneTransport()
     val lora = LoRaBridgeTransport(context)
+    val loopback = LocalLoopbackTransport()
 
     private val wifiManager =
         context.applicationContext
@@ -116,6 +117,14 @@ class TransportManager(
             }
         }
 
+        // Local loopback — own transmitted packets heard on this device.
+        // Bypasses the self-filter and relay dedup so single-device PTT works.
+        scope.launch {
+            loopback.inbound.collect { pkt ->
+                _inbound.emit(pkt)
+            }
+        }
+
         // Relay output → re-send on all transports.  The local app already
         // received the original packet, so relayed copies are NOT re-delivered.
         scope.launch {
@@ -153,9 +162,12 @@ class TransportManager(
     /**
      * Send a packet via all available transports.
      * Audio packets are skipped over LoRa due to bandwidth constraints.
+     * Every sent packet is also fed to the local loopback so single-device
+     * PTT testing works without a network peer.
      */
     fun send(packet: Packet) {
         scope.launch {
+            loopback.loop(packet)
             sendOnTransports(
                 packet,
                 skipLora = packet.payload.size > LoRaBridgeTransport.MAX_LORA_PAYLOAD,
@@ -247,6 +259,3 @@ data class TransportStats(
     val packetLoss: Double = 0.0,
     val jitterMs: Int = 0,
 )
-
-/** Needed because LoRaBridgeTransport.MAX_LORA_PAYLOAD is a companion const. */
-private val LoRaBridgeTransport.Companion.MAX_LORA_PAYLOAD: Int get() = 220

@@ -5,7 +5,7 @@ package app.overandout.radio.ui.screens.sessionlog
  */
 data class SessionLogUiState(
     val selectedFilter: LogFilter = LogFilter.ALL,
-    val entries: List<LogEntry> = sampleEntries(),
+    val entries: List<LogEntry> = emptyList(),
 ) {
     /** Entries after the active filter is applied. */
     val filteredEntries: List<LogEntry>
@@ -40,12 +40,4 @@ data class LogEntry(
     val label: String? = null, // override label for special entries (e.g. "Emergency Alert")
 )
 
-private fun sampleEntries() =
-    listOf(
-        LogEntry(LogDirection.TRANSMIT, 3, "2 min ago", 12.4),
-        LogEntry(LogDirection.RECEIVE, 3, "3 min ago", 8.7),
-        LogEntry(LogDirection.TRANSMIT, 1, "6 min ago", 15.2),
-        LogEntry(LogDirection.RECEIVE, 1, "8 min ago", 7.9),
-        LogEntry(LogDirection.ALERT, 5, "10 min ago", 0.0, "Emergency Alert"),
-        LogEntry(LogDirection.TRANSMIT, 7, "12 min ago", 9.1),
-    )
+

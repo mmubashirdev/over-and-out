@@ -92,16 +92,64 @@ class UdpMeshTransport(
 
     fun start() {
         multicastLock.acquire()
+        // Create both sockets eagerly before launching the listener coroutines.
+        // This eliminates the race where send() is called before listenMulticast()
+        // has had a chance to assign multicastSocket / broadcastSocket.
+        openSockets()
         scope.launch { listenMulticast() }
         scope.launch { listenBroadcast() }
     }
 
     fun stop() {
         scope.cancel()
-        runCatching { multicastSocket?.leaveGroup(InetAddress.getByName(MULTICAST_GROUP)) }
+        runCatching {
+            multicastSocket?.leaveGroup(
+                InetSocketAddress(InetAddress.getByName(MULTICAST_GROUP), MULTICAST_PORT),
+                getWifiNetworkInterface(),
+            )
+        }
         runCatching { multicastSocket?.close() }
         runCatching { broadcastSocket?.close() }
+        multicastSocket = null
+        broadcastSocket = null
         if (multicastLock.isHeld) multicastLock.release()
+    }
+
+    /**
+     * Opens the multicast and broadcast sockets so they are ready before any
+     * send() call arrives. Called synchronously from start().
+     */
+    private fun openSockets() {
+        try {
+            val group = InetAddress.getByName(MULTICAST_GROUP)
+            val wifiIface = getWifiNetworkInterface()
+            val sock = MulticastSocket(MULTICAST_PORT).also { multicastSocket = it }
+            sock.reuseAddress = true
+            sock.timeToLive = Packet.DEFAULT_TTL
+            sock.loopbackMode = true // disable loopback: suppress receiving our own multicasts
+            if (wifiIface != null) {
+                // Bind the join to the Wi-Fi interface so the kernel doesn't
+                // route multicast packets over mobile data or loopback.
+                sock.joinGroup(InetSocketAddress(group, MULTICAST_PORT), wifiIface)
+            } else {
+                sock.joinGroup(group)
+            }
+            Log.d(TAG, "Multicast socket ready on $MULTICAST_GROUP:$MULTICAST_PORT iface=${wifiIface?.name ?: "default"}")
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to open multicast socket: ${e.message}", e)
+        }
+
+        try {
+            broadcastSocket =
+                java.net.DatagramSocket(null).apply {
+                    reuseAddress = true
+                    broadcast = true
+                    bind(InetSocketAddress(BROADCAST_PORT))
+                }
+            Log.d(TAG, "Broadcast socket ready on port $BROADCAST_PORT")
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to open broadcast socket: ${e.message}", e)
+        }
     }
 
     fun send(packet: Packet) {
@@ -115,13 +163,8 @@ class UdpMeshTransport(
     // ── Multicast listener ──────────────────────────────────────────────────
 
     private fun listenMulticast() {
+        val sock = multicastSocket ?: return
         try {
-            val group = InetAddress.getByName(MULTICAST_GROUP)
-            val sock = MulticastSocket(MULTICAST_PORT).also { multicastSocket = it }
-            sock.joinGroup(group)
-            sock.timeToLive = Packet.DEFAULT_TTL // IP-layer TTL = 4 hops
-            sock.loopbackMode = false // don't receive our own multicasts
-
             val buf = ByteArray(MAX_DATAGRAM)
             val dgram = DatagramPacket(buf, buf.size)
             Log.d(TAG, "Multicast listening on $MULTICAST_GROUP:$MULTICAST_PORT")
@@ -141,16 +184,8 @@ class UdpMeshTransport(
     // ── Broadcast listener ──────────────────────────────────────────────────
 
     private fun listenBroadcast() {
+        val sock = broadcastSocket ?: return
         try {
-            val sock =
-                java.net
-                    .DatagramSocket(null)
-                    .apply {
-                        reuseAddress = true
-                        broadcast = true
-                        bind(InetSocketAddress(BROADCAST_PORT))
-                    }.also { broadcastSocket = it }
-
             val buf = ByteArray(MAX_DATAGRAM)
             val dgram = DatagramPacket(buf, buf.size)
             Log.d(TAG, "Broadcast listening on port $BROADCAST_PORT")
@@ -236,16 +271,30 @@ class UdpMeshTransport(
      */
     private fun getBroadcastAddress(): InetAddress? =
         try {
+            getWifiNetworkInterface()
+                ?.interfaceAddresses
+                ?.firstOrNull { it.address is java.net.Inet4Address }
+                ?.broadcast
+        } catch (e: Exception) {
+            null
+        }
+
+    /**
+     * Returns the [NetworkInterface] for the active Wi-Fi connection (wlan0 or
+     * similar). Multicast and broadcast are bound to this interface so they
+     * travel over Wi-Fi rather than mobile data or loopback.
+     */
+    private fun getWifiNetworkInterface(): NetworkInterface? =
+        try {
             NetworkInterface
                 .getNetworkInterfaces()
                 ?.asSequence()
-                ?.filter { it.isUp && !it.isLoopback }
-                ?.flatMap { iface ->
-                    iface.interfaceAddresses
-                        .asSequence()
-                        .filter { ia -> ia.address is java.net.Inet4Address }
-                }?.mapNotNull { it.broadcast }
-                ?.firstOrNull()
+                ?.filter { iface ->
+                    iface.isUp &&
+                        !iface.isLoopback &&
+                        iface.supportsMulticast() &&
+                        iface.interfaceAddresses.any { it.address is java.net.Inet4Address }
+                }?.firstOrNull()
         } catch (e: Exception) {
             null
         }

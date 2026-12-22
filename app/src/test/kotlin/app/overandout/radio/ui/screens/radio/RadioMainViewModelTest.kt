@@ -32,23 +32,23 @@ class RadioMainViewModelTest {
         runTest {
             val vm = RadioMainViewModel()
             val state = vm.uiState.value
-            assertEquals(3, state.channel)
-            assertEquals("Alpha Squad", state.channelName)
-            assertEquals(4, state.signalLevel)
+            assertEquals(1, state.channel)
+            assertEquals("GUARD", state.channelName)
+            assertEquals(0, state.signalLevel)
             assertFalse(state.isPttActive)
             assertFalse(state.isLocked)
             assertFalse(state.isScanning)
             assertFalse(state.isMonitoring)
             assertTrue(state.busyLockout)
             assertEquals(SquelchLevel.MEDIUM, state.squelchLevel)
-            assertEquals("Listening...", state.statusText)
+            assertEquals("Listening\u2026", state.statusText)
         }
 
     @Test
     fun `incrementChannel wraps from 11 to 1`() =
         runTest {
             val vm = RadioMainViewModel()
-            repeat(8) { vm.incrementChannel() } // 3 -> 11
+            repeat(10) { vm.incrementChannel() } // 1 -> 11
             assertEquals(11, vm.uiState.value.channel)
             vm.incrementChannel()
             assertEquals(1, vm.uiState.value.channel)
@@ -58,10 +58,21 @@ class RadioMainViewModelTest {
     fun `decrementChannel wraps from 1 to 11`() =
         runTest {
             val vm = RadioMainViewModel()
-            repeat(2) { vm.decrementChannel() } // 3 -> 2 -> 1
             assertEquals(1, vm.uiState.value.channel)
             vm.decrementChannel()
             assertEquals(11, vm.uiState.value.channel)
+        }
+
+    @Test
+    fun `selectChannel jumps directly to a squad channel`() =
+        runTest {
+            val vm = RadioMainViewModel()
+            vm.selectChannel(7)
+            val state = vm.uiState.value
+            assertEquals(7, state.channel)
+            assertEquals("SQUAD 07", state.channelName)
+            vm.selectChannel(99) // out of range: ignored
+            assertEquals(7, vm.uiState.value.channel)
         }
 
     @Test
@@ -95,13 +106,55 @@ class RadioMainViewModelTest {
         }
 
     @Test
-    fun `toggleLock flips isLocked`() =
+    fun `joinRoom moves to a room wire channel and locks`() =
         runTest {
             val vm = RadioMainViewModel()
-            vm.toggleLock()
-            assertTrue(vm.uiState.value.isLocked)
-            vm.toggleLock()
-            assertFalse(vm.uiState.value.isLocked)
+            vm.selectChannel(5)
+            vm.joinRoom("Bravo Cell", 4321)
+            val state = vm.uiState.value
+            assertTrue(state.isInRoom)
+            assertTrue(state.isLocked)
+            assertEquals("Bravo Cell", state.roomName)
+            assertEquals("4321", state.roomCode)
+            // Room wire channels live in 16..255 — never a squad channel
+            assertTrue(state.channel in 16..255)
+        }
+
+    @Test
+    fun `leaveRoom returns to the previous squad channel`() =
+        runTest {
+            val vm = RadioMainViewModel()
+            vm.selectChannel(5)
+            vm.joinRoom("Bravo Cell", 4321)
+            vm.leaveRoom()
+            val state = vm.uiState.value
+            assertFalse(state.isInRoom)
+            assertFalse(state.isLocked)
+            assertEquals(5, state.channel)
+            assertEquals("SQUAD 05", state.channelName)
+        }
+
+    @Test
+    fun `channel controls are no-ops inside a room`() =
+        runTest {
+            val vm = RadioMainViewModel()
+            vm.joinRoom("Solo", 1111)
+            val roomChannel = vm.uiState.value.channel
+            vm.incrementChannel()
+            vm.decrementChannel()
+            vm.selectChannel(3)
+            assertEquals(roomChannel, vm.uiState.value.channel)
+        }
+
+    @Test
+    fun `same room code maps to the same wire channel`() =
+        runTest {
+            val vm = RadioMainViewModel()
+            vm.joinRoom("A", 7777)
+            val first = vm.uiState.value.channel
+            vm.leaveRoom()
+            vm.joinRoom("B", 7777) // different name, same code → same wire channel
+            assertEquals(first, vm.uiState.value.channel)
         }
 
     @Test

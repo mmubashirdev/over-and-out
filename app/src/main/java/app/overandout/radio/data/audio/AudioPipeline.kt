@@ -20,8 +20,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
-import kotlinx.coroutines.launch
-import java.util.UUID
+import kotlinx.coroutines.launchimport java.util.UUID
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 
@@ -113,7 +112,19 @@ class AudioPipeline(
 
     fun startPlayback() {
         if (playbackJob?.isActive == true) return
-        playbackJob = scope.launch { playbackLoop() }
+        playbackJob = scope.launch {
+            // Auto-restart: if the AudioTrack dies (e.g. audio focus stolen and
+            // returned, or the route changes), rebuild it and keep going.
+            while (true) {
+                playbackLoop()
+                // playbackLoop() only returns on a hard error or scope cancel.
+                // Wait briefly before retrying so we don't spin tight on a
+                // persistent failure (e.g. audio service temporarily unavailable).
+                if (!isActive) break
+                Log.w(TAG, "Playback loop exited — restarting in 500 ms")
+                delay(500)
+            }
+        }
     }
 
     fun stopPlayback() {
@@ -258,10 +269,12 @@ class AudioPipeline(
                 transport.inbound.collect { pkt ->
                     if (pkt.type != PacketType.AUDIO) return@collect
                     if (pkt.channel != activeChannel) return@collect
-                    if (pkt.srcId == localDeviceId) return@collect // our own echo
+                    // Note: we do NOT filter srcId == localDeviceId here.
+                    // Loopback packets (transport == NONE) come from us and are
+                    // the mechanism for single-device PTT monitoring.
+                    // Network echoes of our own packets are already dropped by
+                    // TransportManager's self-filter before reaching this flow.
 
-                    // Rising edge of an RX burst → one event per transmission,
-                    // not one per 20 ms frame (keeps the session log readable).
                     if (!_rxActive.value) {
                         _rxActive.value = true
                         onRxEvent(pkt.srcId)
@@ -269,7 +282,6 @@ class AudioPipeline(
 
                     synchronized(jitterBuffer) {
                         jitterBuffer.addLast(pkt.payload)
-                        // Drop oldest frames if the buffer overflows (network burst)
                         while (jitterBuffer.size > JITTER_BUFFER_FRAMES * 2) {
                             jitterBuffer.removeFirst()
                         }

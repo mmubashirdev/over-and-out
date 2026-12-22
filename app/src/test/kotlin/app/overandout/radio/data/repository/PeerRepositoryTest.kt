@@ -90,6 +90,33 @@ class PeerRepositoryTest {
         }
 
     @Test
+    fun `heartbeat interval defaults to 10 seconds`() {
+        val repository = repo()
+        assertEquals(10_000L, repository.heartbeatIntervalMs)
+    }
+
+    @Test
+    fun `setHeartbeatInterval accepts zero and clamps negatives`() {
+        val repository = repo()
+        repository.setHeartbeatInterval(0)
+        assertEquals(0L, repository.heartbeatIntervalMs)
+        repository.setHeartbeatInterval(-5)
+        assertEquals(0L, repository.heartbeatIntervalMs)
+        repository.setHeartbeatInterval(30_000)
+        assertEquals(30_000L, repository.heartbeatIntervalMs)
+    }
+
+    @Test
+    fun `radioCheck still works when heartbeat is off`() {
+        val repository = repo()
+        repository.setHeartbeatInterval(0)
+        repository.radioCheck()
+        verify {
+            transport.send(match<Packet> { it.type == PacketType.PING })
+        }
+    }
+
+    @Test
     fun `radioCheck sends a PING sourced from the shared deviceId`() {
         val repository = repo("DEV12345")
         repository.channel = 7

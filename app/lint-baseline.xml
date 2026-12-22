@@ -1,0 +1,693 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<issues format="6" by="lint 8.13.2" type="baseline" client="gradle" dependencies="false" name="AGP (8.13.2)" variant="all" version="8.13.2">
+
+    <issue
+        id="MissingPermission"
+        message="Call requires permission which may be rejected by user: code should explicitly check to see if permission is available (with `checkPermission`) or explicitly handle a potential `SecurityException`"
+        errorLine1="                AudioRecord("
+        errorLine2="                ^">
+        <location
+            file="src/main/java/app/overandout/radio/data/audio/AudioPipeline.kt"
+            line="145"
+            column="17"/>
+    </issue>
+
+    <issue
+        id="MissingPermission"
+        message="Call requires permission which may be rejected by user: code should explicitly check to see if permission is available (with `checkPermission`) or explicitly handle a potential `SecurityException`"
+        errorLine1="                adapter.cancelDiscovery()"
+        errorLine2="                ~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/app/overandout/radio/data/transport/LoRaBridgeTransport.kt"
+            line="142"
+            column="17"/>
+    </issue>
+
+    <issue
+        id="MissingPermission"
+        message="Call requires permission which may be rejected by user: code should explicitly check to see if permission is available (with `checkPermission`) or explicitly handle a potential `SecurityException`"
+        errorLine1="        awareManager?.attach("
+        errorLine2="        ^">
+        <location
+            file="src/main/java/app/overandout/radio/data/transport/WifiAwareTransport.kt"
+            line="161"
+            column="9"/>
+    </issue>
+
+    <issue
+        id="MissingPermission"
+        message="Call requires permission which may be rejected by user: code should explicitly check to see if permission is available (with `checkPermission`) or explicitly handle a potential `SecurityException`"
+        errorLine1="        s.publish(config, publishCallback, uiHandler)"
+        errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/app/overandout/radio/data/transport/WifiAwareTransport.kt"
+            line="191"
+            column="9"/>
+    </issue>
+
+    <issue
+        id="MissingPermission"
+        message="Call requires permission which may be rejected by user: code should explicitly check to see if permission is available (with `checkPermission`) or explicitly handle a potential `SecurityException`"
+        errorLine1="        s.subscribe(config, subscribeCallback, uiHandler)"
+        errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/app/overandout/radio/data/transport/WifiAwareTransport.kt"
+            line="201"
+            column="9"/>
+    </issue>
+
+    <issue
+        id="MissingPermission"
+        message="Call requires permission which may be rejected by user: code should explicitly check to see if permission is available (with `checkPermission`) or explicitly handle a potential `SecurityException`"
+        errorLine1="            m.discoverPeers("
+        errorLine2="            ^">
+        <location
+            file="src/main/java/app/overandout/radio/data/transport/WifiDirectTransport.kt"
+            line="165"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="MissingPermission"
+        message="Call requires permission which may be rejected by user: code should explicitly check to see if permission is available (with `checkPermission`) or explicitly handle a potential `SecurityException`"
+        errorLine1="            m.connect("
+        errorLine2="            ^">
+        <location
+            file="src/main/java/app/overandout/radio/data/transport/WifiDirectTransport.kt"
+            line="183"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="MissingPermission"
+        message="Call requires permission which may be rejected by user: code should explicitly check to see if permission is available (with `checkPermission`) or explicitly handle a potential `SecurityException`"
+        errorLine1="                        m.requestPeers(c) { peerList ->"
+        errorLine2="                        ^">
+        <location
+            file="src/main/java/app/overandout/radio/data/transport/WifiDirectTransport.kt"
+            line="278"
+            column="25"/>
+    </issue>
+
+    <issue
+        id="InlinedApi"
+        message="Field requires API level 30 (current min is 26): `android.content.pm.ServiceInfo#FOREGROUND_SERVICE_TYPE_MICROPHONE`"
+        errorLine1="                ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE or"
+        errorLine2="                ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/app/overandout/radio/data/RadioForegroundService.kt"
+            line="245"
+            column="17"/>
+    </issue>
+
+    <issue
+        id="InlinedApi"
+        message="Field requires API level 29 (current min is 26): `android.content.pm.ServiceInfo#FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE`"
+        errorLine1="                    ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE"
+        errorLine2="                    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/app/overandout/radio/data/RadioForegroundService.kt"
+            line="246"
+            column="21"/>
+    </issue>
+
+    <issue
+        id="InlinedApi"
+        message="Field requires API level 30 (current min is 26): `android.content.pm.ServiceInfo#FOREGROUND_SERVICE_TYPE_MICROPHONE`"
+        errorLine1="            mic -> ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE"
+        errorLine2="                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/app/overandout/radio/data/RadioForegroundService.kt"
+            line="247"
+            column="20"/>
+    </issue>
+
+    <issue
+        id="InlinedApi"
+        message="Field requires API level 29 (current min is 26): `android.content.pm.ServiceInfo#FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE`"
+        errorLine1="            bt -> ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE"
+        errorLine2="                  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/app/overandout/radio/data/RadioForegroundService.kt"
+            line="248"
+            column="19"/>
+    </issue>
+
+    <issue
+        id="NewApi"
+        message="Call requires API level 29 (current min is 26): `android.net.wifi.aware.WifiAwareNetworkSpecifier.Builder()`"
+        errorLine1="                .Builder(pub, peerHandle)"
+        errorLine2="                 ~~~~~~~">
+        <location
+            file="src/main/java/app/overandout/radio/data/transport/WifiAwareTransport.kt"
+            line="297"
+            column="18"/>
+    </issue>
+
+    <issue
+        id="NewApi"
+        message="Call requires API level 29 (current min is 26): `android.net.wifi.aware.WifiAwareNetworkSpecifier.Builder#setPskPassphrase`"
+        errorLine1="                .setPskPassphrase(LINK_PSK)"
+        errorLine2="                 ~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/app/overandout/radio/data/transport/WifiAwareTransport.kt"
+            line="298"
+            column="18"/>
+    </issue>
+
+    <issue
+        id="NewApi"
+        message="Call requires API level 29 (current min is 26): `android.net.wifi.aware.WifiAwareNetworkSpecifier.Builder#setPort`"
+        errorLine1="                .setPort(port)"
+        errorLine2="                 ~~~~~~~">
+        <location
+            file="src/main/java/app/overandout/radio/data/transport/WifiAwareTransport.kt"
+            line="299"
+            column="18"/>
+    </issue>
+
+    <issue
+        id="NewApi"
+        message="Call requires API level 29 (current min is 26): `android.net.wifi.aware.WifiAwareNetworkSpecifier.Builder#build`"
+        errorLine1="                .build()"
+        errorLine2="                 ~~~~~">
+        <location
+            file="src/main/java/app/overandout/radio/data/transport/WifiAwareTransport.kt"
+            line="300"
+            column="18"/>
+    </issue>
+
+    <issue
+        id="NewApi"
+        message="Implicit cast from `WifiAwareNetworkSpecifier` to `NetworkSpecifier` requires API level 29 (current min is 26)"
+        errorLine1="            specifier = specifier,"
+        errorLine2="                        ~~~~~~~~~">
+        <location
+            file="src/main/java/app/overandout/radio/data/transport/WifiAwareTransport.kt"
+            line="303"
+            column="25"/>
+    </issue>
+
+    <issue
+        id="NewApi"
+        message="Call requires API level 29 (current min is 26): `android.net.wifi.aware.WifiAwareNetworkSpecifier.Builder()`"
+        errorLine1="                .Builder(sub, peerHandle)"
+        errorLine2="                 ~~~~~~~">
+        <location
+            file="src/main/java/app/overandout/radio/data/transport/WifiAwareTransport.kt"
+            line="323"
+            column="18"/>
+    </issue>
+
+    <issue
+        id="NewApi"
+        message="Call requires API level 29 (current min is 26): `android.net.wifi.aware.WifiAwareNetworkSpecifier.Builder#setPskPassphrase`"
+        errorLine1="                .setPskPassphrase(LINK_PSK)"
+        errorLine2="                 ~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/app/overandout/radio/data/transport/WifiAwareTransport.kt"
+            line="324"
+            column="18"/>
+    </issue>
+
+    <issue
+        id="NewApi"
+        message="Call requires API level 29 (current min is 26): `android.net.wifi.aware.WifiAwareNetworkSpecifier.Builder#build`"
+        errorLine1="                .build()"
+        errorLine2="                 ~~~~~">
+        <location
+            file="src/main/java/app/overandout/radio/data/transport/WifiAwareTransport.kt"
+            line="325"
+            column="18"/>
+    </issue>
+
+    <issue
+        id="NewApi"
+        message="Implicit cast from `WifiAwareNetworkSpecifier` to `NetworkSpecifier` requires API level 29 (current min is 26)"
+        errorLine1="        requestLink(peerId, specifier, isClient = true, peerHandle = peerHandle, onUp = {})"
+        errorLine2="                            ~~~~~~~~~">
+        <location
+            file="src/main/java/app/overandout/radio/data/transport/WifiAwareTransport.kt"
+            line="326"
+            column="29"/>
+    </issue>
+
+    <issue
+        id="NewApi"
+        message="Call requires API level 29 (current min is 26): `android.net.NetworkCapabilities#getTransportInfo`"
+        errorLine1="                    val info = caps.transportInfo as? WifiAwareNetworkInfo ?: return"
+        errorLine2="                                    ~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/app/overandout/radio/data/transport/WifiAwareTransport.kt"
+            line="354"
+            column="37"/>
+    </issue>
+
+    <issue
+        id="NewApi"
+        message="Class requires API level 29 (current min is 26): `android.net.wifi.aware.WifiAwareNetworkInfo`"
+        errorLine1="                    val info = caps.transportInfo as? WifiAwareNetworkInfo ?: return"
+        errorLine2="                                                      ~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/app/overandout/radio/data/transport/WifiAwareTransport.kt"
+            line="354"
+            column="55"/>
+    </issue>
+
+    <issue
+        id="NewApi"
+        message="Call requires API level 29 (current min is 26): `android.net.wifi.aware.WifiAwareNetworkInfo#getPeerIpv6Addr`"
+        errorLine1="            val sock = network.socketFactory.createSocket(info.peerIpv6Addr, info.port)"
+        errorLine2="                                                               ~~~~~~~~~~~~">
+        <location
+            file="src/main/java/app/overandout/radio/data/transport/WifiAwareTransport.kt"
+            line="419"
+            column="64"/>
+    </issue>
+
+    <issue
+        id="NewApi"
+        message="Call requires API level 29 (current min is 26): `android.net.wifi.aware.WifiAwareNetworkInfo#getPort`"
+        errorLine1="            val sock = network.socketFactory.createSocket(info.peerIpv6Addr, info.port)"
+        errorLine2="                                                                                  ~~~~">
+        <location
+            file="src/main/java/app/overandout/radio/data/transport/WifiAwareTransport.kt"
+            line="419"
+            column="83"/>
+    </issue>
+
+    <issue
+        id="OldTargetApi"
+        message="Not targeting the latest versions of Android; compatibility modes apply. Consider testing and updating this version. Consult the `android.os.Build.VERSION_CODES` javadoc for details."
+        errorLine1="        targetSdk = 36"
+        errorLine2="        ~~~~~~~~~~~~~~">
+        <location
+            file="build.gradle.kts"
+            line="16"
+            column="9"/>
+    </issue>
+
+    <issue
+        id="UnusedAttribute"
+        message="Attribute `usesPermissionFlags` is only used in API level 31 and higher (current min is 26)"
+        errorLine1="        android:usesPermissionFlags=&quot;neverForLocation&quot; />"
+        errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/AndroidManifest.xml"
+            line="17"
+            column="9"/>
+    </issue>
+
+    <issue
+        id="AndroidGradlePluginVersion"
+        message="A newer version of com.android.application than 8.13.2 is available: 9.5.3"
+        errorLine1="agp          = &quot;8.13.2&quot;"
+        errorLine2="               ~~~~~~~~">
+        <location
+            file="$HOME/Documents/lgu/mad/over-n-out/gradle/libs.versions.toml"
+            line="2"
+            column="16"/>
+    </issue>
+
+    <issue
+        id="GradleDependency"
+        message="A newer version of androidx.room:room-compiler than 2.8.4 is available: 2.8.5"
+        errorLine1="room         = &quot;2.8.4&quot;"
+        errorLine2="               ~~~~~~~">
+        <location
+            file="$HOME/Documents/lgu/mad/over-n-out/gradle/libs.versions.toml"
+            line="6"
+            column="16"/>
+    </issue>
+
+    <issue
+        id="GradleDependency"
+        message="A newer version of androidx.room:room-ktx than 2.8.4 is available: 2.8.5"
+        errorLine1="room         = &quot;2.8.4&quot;"
+        errorLine2="               ~~~~~~~">
+        <location
+            file="$HOME/Documents/lgu/mad/over-n-out/gradle/libs.versions.toml"
+            line="6"
+            column="16"/>
+    </issue>
+
+    <issue
+        id="GradleDependency"
+        message="A newer version of androidx.room:room-runtime than 2.8.4 is available: 2.8.5"
+        errorLine1="room         = &quot;2.8.4&quot;"
+        errorLine2="               ~~~~~~~">
+        <location
+            file="$HOME/Documents/lgu/mad/over-n-out/gradle/libs.versions.toml"
+            line="6"
+            column="16"/>
+    </issue>
+
+    <issue
+        id="GradleDependency"
+        message="A newer version of androidx.datastore:datastore than 1.1.7 is available: 1.3.0"
+        errorLine1="datastore    = &quot;1.1.7&quot;"
+        errorLine2="               ~~~~~~~">
+        <location
+            file="$HOME/Documents/lgu/mad/over-n-out/gradle/libs.versions.toml"
+            line="7"
+            column="16"/>
+    </issue>
+
+    <issue
+        id="GradleDependency"
+        message="A newer version of androidx.datastore:datastore-preferences than 1.1.7 is available: 1.3.0"
+        errorLine1="datastore    = &quot;1.1.7&quot;"
+        errorLine2="               ~~~~~~~">
+        <location
+            file="$HOME/Documents/lgu/mad/over-n-out/gradle/libs.versions.toml"
+            line="7"
+            column="16"/>
+    </issue>
+
+    <issue
+        id="GradleDependency"
+        message="A newer version of androidx.compose:compose-bom than 2025.10.00 is available: 2026.12.00"
+        errorLine1="composeBom   = &quot;2025.10.00&quot;"
+        errorLine2="               ~~~~~~~~~~~~">
+        <location
+            file="$HOME/Documents/lgu/mad/over-n-out/gradle/libs.versions.toml"
+            line="8"
+            column="16"/>
+    </issue>
+
+    <issue
+        id="GradleDependency"
+        message="A newer version of androidx.navigation:navigation-compose than 2.9.0 is available: 2.10.2"
+        errorLine1="navigation   = &quot;2.9.0&quot;"
+        errorLine2="               ~~~~~~~">
+        <location
+            file="$HOME/Documents/lgu/mad/over-n-out/gradle/libs.versions.toml"
+            line="9"
+            column="16"/>
+    </issue>
+
+    <issue
+        id="GradleDependency"
+        message="A newer version of androidx.lifecycle:lifecycle-runtime-ktx than 2.9.1 is available: 2.11.1"
+        errorLine1="lifecycle    = &quot;2.9.1&quot;"
+        errorLine2="               ~~~~~~~">
+        <location
+            file="$HOME/Documents/lgu/mad/over-n-out/gradle/libs.versions.toml"
+            line="10"
+            column="16"/>
+    </issue>
+
+    <issue
+        id="GradleDependency"
+        message="A newer version of androidx.lifecycle:lifecycle-viewmodel-compose than 2.9.1 is available: 2.11.1"
+        errorLine1="lifecycle    = &quot;2.9.1&quot;"
+        errorLine2="               ~~~~~~~">
+        <location
+            file="$HOME/Documents/lgu/mad/over-n-out/gradle/libs.versions.toml"
+            line="10"
+            column="16"/>
+    </issue>
+
+    <issue
+        id="NewerVersionAvailable"
+        message="A newer version of org.jetbrains.kotlin.android than 2.2.21 is available: 2.5.0"
+        errorLine1="kotlin       = &quot;2.2.21&quot;"
+        errorLine2="               ~~~~~~~~">
+        <location
+            file="$HOME/Documents/lgu/mad/over-n-out/gradle/libs.versions.toml"
+            line="3"
+            column="16"/>
+    </issue>
+
+    <issue
+        id="NewerVersionAvailable"
+        message="A newer version of org.jetbrains.kotlin.jvm than 2.2.21 is available: 2.5.0"
+        errorLine1="kotlin       = &quot;2.2.21&quot;"
+        errorLine2="               ~~~~~~~~">
+        <location
+            file="$HOME/Documents/lgu/mad/over-n-out/gradle/libs.versions.toml"
+            line="3"
+            column="16"/>
+    </issue>
+
+    <issue
+        id="NewerVersionAvailable"
+        message="A newer version of org.jetbrains.kotlin.kapt than 2.2.21 is available: 2.5.0"
+        errorLine1="kotlin       = &quot;2.2.21&quot;"
+        errorLine2="               ~~~~~~~~">
+        <location
+            file="$HOME/Documents/lgu/mad/over-n-out/gradle/libs.versions.toml"
+            line="3"
+            column="16"/>
+    </issue>
+
+    <issue
+        id="NewerVersionAvailable"
+        message="A newer version of org.jetbrains.kotlin.plugin.compose than 2.2.21 is available: 2.5.0"
+        errorLine1="kotlin       = &quot;2.2.21&quot;"
+        errorLine2="               ~~~~~~~~">
+        <location
+            file="$HOME/Documents/lgu/mad/over-n-out/gradle/libs.versions.toml"
+            line="3"
+            column="16"/>
+    </issue>
+
+    <issue
+        id="NewerVersionAvailable"
+        message="A newer version of com.google.dagger:hilt-android than 2.57.1 is available: 2.61"
+        errorLine1="hilt         = &quot;2.57.1&quot;"
+        errorLine2="               ~~~~~~~~">
+        <location
+            file="$HOME/Documents/lgu/mad/over-n-out/gradle/libs.versions.toml"
+            line="4"
+            column="16"/>
+    </issue>
+
+    <issue
+        id="NewerVersionAvailable"
+        message="A newer version of com.google.dagger:hilt-compiler than 2.57.1 is available: 2.61"
+        errorLine1="hilt         = &quot;2.57.1&quot;"
+        errorLine2="               ~~~~~~~~">
+        <location
+            file="$HOME/Documents/lgu/mad/over-n-out/gradle/libs.versions.toml"
+            line="4"
+            column="16"/>
+    </issue>
+
+    <issue
+        id="NewerVersionAvailable"
+        message="A newer version of org.jetbrains.kotlinx:kotlinx-coroutines-android than 1.10.2 is available: 1.11.0"
+        errorLine1="coroutines   = &quot;1.10.2&quot;"
+        errorLine2="               ~~~~~~~~">
+        <location
+            file="$HOME/Documents/lgu/mad/over-n-out/gradle/libs.versions.toml"
+            line="5"
+            column="16"/>
+    </issue>
+
+    <issue
+        id="NewerVersionAvailable"
+        message="A newer version of org.jetbrains.kotlinx:kotlinx-coroutines-core than 1.10.2 is available: 1.11.0"
+        errorLine1="coroutines   = &quot;1.10.2&quot;"
+        errorLine2="               ~~~~~~~~">
+        <location
+            file="$HOME/Documents/lgu/mad/over-n-out/gradle/libs.versions.toml"
+            line="5"
+            column="16"/>
+    </issue>
+
+    <issue
+        id="NewerVersionAvailable"
+        message="A newer version of org.jetbrains.kotlinx:kotlinx-coroutines-test than 1.10.2 is available: 1.11.0"
+        errorLine1="coroutines   = &quot;1.10.2&quot;"
+        errorLine2="               ~~~~~~~~">
+        <location
+            file="$HOME/Documents/lgu/mad/over-n-out/gradle/libs.versions.toml"
+            line="5"
+            column="16"/>
+    </issue>
+
+    <issue
+        id="NewerVersionAvailable"
+        message="A newer version of io.mockk:mockk than 1.14.5 is available: 1.14.13"
+        errorLine1="mockk        = &quot;1.14.5&quot;"
+        errorLine2="               ~~~~~~~~">
+        <location
+            file="$HOME/Documents/lgu/mad/over-n-out/gradle/libs.versions.toml"
+            line="12"
+            column="16"/>
+    </issue>
+
+    <issue
+        id="NewerVersionAvailable"
+        message="A newer version of org.jlleitschuh.gradle.ktlint than 13.1.0 is available: 15.0.1"
+        errorLine1="ktlint       = &quot;13.1.0&quot;"
+        errorLine2="               ~~~~~~~~">
+        <location
+            file="$HOME/Documents/lgu/mad/over-n-out/gradle/libs.versions.toml"
+            line="14"
+            column="16"/>
+    </issue>
+
+    <issue
+        id="NewerVersionAvailable"
+        message="A newer version of dev.detekt than 2.0.0-alpha.7 is available: 2.0.0-alpha.8"
+        errorLine1="detekt       = &quot;2.0.0-alpha.7&quot;"
+        errorLine2="               ~~~~~~~~~~~~~~~">
+        <location
+            file="$HOME/Documents/lgu/mad/over-n-out/gradle/libs.versions.toml"
+            line="15"
+            column="16"/>
+    </issue>
+
+    <issue
+        id="ModifierParameter"
+        message="Modifier parameter should be the first optional parameter"
+        errorLine1="    modifier: Modifier = Modifier,"
+        errorLine2="    ~~~~~~~~">
+        <location
+            file="src/main/java/app/overandout/radio/ui/screens/radio/components/RadioStatusRow.kt"
+            line="51"
+            column="5"/>
+    </issue>
+
+    <issue
+        id="ModifierParameter"
+        message="Modifier parameter should be the first optional parameter"
+        errorLine1="    modifier: Modifier = Modifier,"
+        errorLine2="    ~~~~~~~~">
+        <location
+            file="src/main/java/app/overandout/radio/ui/components/RadioTitleIcon.kt"
+            line="19"
+            column="5"/>
+    </issue>
+
+    <issue
+        id="StaticFieldLeak"
+        message="This field leaks a context object"
+        errorLine1="    private var service: RadioForegroundService? = null"
+        errorLine2="    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/app/overandout/radio/ui/screens/peers/PeersViewModel.kt"
+            line="23"
+            column="5"/>
+    </issue>
+
+    <issue
+        id="StaticFieldLeak"
+        message="This field leaks a context object"
+        errorLine1="    private var service: RadioForegroundService? = null"
+        errorLine2="    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/app/overandout/radio/ui/screens/radio/RadioMainViewModel.kt"
+            line="27"
+            column="5"/>
+    </issue>
+
+    <issue
+        id="StaticFieldLeak"
+        message="This field leaks a context object"
+        errorLine1="    private var service: RadioForegroundService? = null"
+        errorLine2="    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/app/overandout/radio/ui/screens/settings/SettingsViewModel.kt"
+            line="24"
+            column="5"/>
+    </issue>
+
+    <issue
+        id="KaptUsageInsteadOfKsp"
+        message="This library supports using KSP instead of kapt, which greatly improves performance. Learn more: https://developer.android.com/studio/build/migrate-to-ksp"
+        errorLine1="    kapt(libs.room.compiler)"
+        errorLine2="    ~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="build.gradle.kts"
+            line="72"
+            column="5"/>
+    </issue>
+
+    <issue
+        id="UnusedResources"
+        message="The resource `R.drawable.ic_battery` appears to be unused"
+        errorLine1="&lt;vector xmlns:android=&quot;http://schemas.android.com/apk/res/android&quot;"
+        errorLine2="^">
+        <location
+            file="src/main/res/drawable/ic_battery.xml"
+            line="1"
+            column="1"/>
+    </issue>
+
+    <issue
+        id="UnusedResources"
+        message="The resource `R.drawable.ic_call` appears to be unused"
+        errorLine1="&lt;vector xmlns:android=&quot;http://schemas.android.com/apk/res/android&quot;"
+        errorLine2="^">
+        <location
+            file="src/main/res/drawable/ic_call.xml"
+            line="1"
+            column="1"/>
+    </issue>
+
+    <issue
+        id="UnusedResources"
+        message="The resource `R.drawable.ic_helmet` appears to be unused"
+        errorLine1="&lt;vector xmlns:android=&quot;http://schemas.android.com/apk/res/android&quot;"
+        errorLine2="^">
+        <location
+            file="src/main/res/drawable/ic_helmet.xml"
+            line="1"
+            column="1"/>
+    </issue>
+
+    <issue
+        id="UnusedResources"
+        message="The resource `R.drawable.ic_log` appears to be unused"
+        errorLine1="&lt;vector xmlns:android=&quot;http://schemas.android.com/apk/res/android&quot;"
+        errorLine2="^">
+        <location
+            file="src/main/res/drawable/ic_log.xml"
+            line="1"
+            column="1"/>
+    </issue>
+
+    <issue
+        id="UnusedResources"
+        message="The resource `R.drawable.ic_nav_diagnostics` appears to be unused"
+        errorLine1="&lt;vector xmlns:android=&quot;http://schemas.android.com/apk/res/android&quot;"
+        errorLine2="^">
+        <location
+            file="src/main/res/drawable/ic_nav_diagnostics.xml"
+            line="1"
+            column="1"/>
+    </issue>
+
+    <issue
+        id="UnusedResources"
+        message="The resource `R.drawable.ic_nav_sessions` appears to be unused"
+        errorLine1="&lt;vector xmlns:android=&quot;http://schemas.android.com/apk/res/android&quot;"
+        errorLine2="^">
+        <location
+            file="src/main/res/drawable/ic_nav_sessions.xml"
+            line="1"
+            column="1"/>
+    </issue>
+
+    <issue
+        id="IconLocation"
+        message="Found bitmap drawable `res/drawable/walkie_talkie_interface.png` in densityless folder">
+        <location
+            file="src/main/res/drawable/walkie_talkie_interface.png"/>
+    </issue>
+
+    <issue
+        id="MissingApplicationIcon"
+        message="Should explicitly set `android:icon`, there is no default"
+        errorLine1="    &lt;application"
+        errorLine2="     ~~~~~~~~~~~">
+        <location
+            file="src/main/AndroidManifest.xml"
+            line="50"
+            column="6"/>
+    </issue>
+
+</issues>

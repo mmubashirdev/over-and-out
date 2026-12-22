@@ -40,11 +40,38 @@ class SettingsViewModel : ViewModel() {
             .onEach { enabled ->
                 _uiState.update { it.copy(phoneRelayEnabled = enabled) }
             }.launchIn(viewModelScope)
+
+        val current = svc.peerRepository.heartbeatIntervalMs
+        _uiState.update {
+            it.copy(
+                heartbeatIntervalMs = current,
+                heartbeatLabel = heartbeatLabel(current),
+            )
+        }
     }
 
     fun setChannelScan(enabled: Boolean) = _uiState.update { it.copy(channelScanEnabled = enabled) }
 
     fun setBusyLockout(enabled: Boolean) = _uiState.update { it.copy(busyLockout = enabled) }
+
+    /** Cycles the peer heartbeat period: 10 s → 30 s → 60 s → Off → 10 s. */
+    fun cycleHeartbeat() {
+        val steps = HEARTBEAT_STEPS
+        val next = steps[(steps.indexOf(_uiState.value.heartbeatIntervalMs) + 1) % steps.size]
+        _uiState.update {
+            it.copy(
+                heartbeatIntervalMs = next,
+                heartbeatLabel = heartbeatLabel(next),
+            )
+        }
+        service?.peerRepository?.setHeartbeatInterval(next)
+    }
+
+    private fun heartbeatLabel(intervalMs: Long): String =
+        when (intervalMs) {
+            0L -> "Off"
+            else -> "${intervalMs / MILLIS_PER_SECOND} sec"
+        }
 
     fun setVoiceFilter(enabled: Boolean) = _uiState.update { it.copy(voiceFilter = enabled) }
 
@@ -55,5 +82,10 @@ class SettingsViewModel : ViewModel() {
     fun setPhoneRelay(enabled: Boolean) {
         _uiState.update { it.copy(phoneRelayEnabled = enabled) }
         service?.transportManager?.relay?.setRelayEnabled(enabled)
+    }
+
+    private companion object {
+        const val MILLIS_PER_SECOND = 1000L
+        val HEARTBEAT_STEPS = longArrayOf(10_000, 30_000, 60_000, 0)
     }
 }

@@ -43,10 +43,8 @@ class PeersViewModelTest {
             val vm = PeersViewModel()
             val state = vm.uiState.value
             assertEquals(PeersTab.PEERS, state.selectedTab)
-            assertEquals(4, state.onlineMembers.size)
-            assertEquals(2, state.lastSeenMembers.size)
-            assertTrue(state.onlineMembers.first().isOnline)
-            assertFalse(state.lastSeenMembers.first().isOnline)
+            assertEquals(0, state.onlineMembers.size)
+            assertEquals(0, state.lastSeenMembers.size)
         }
 
     @Test

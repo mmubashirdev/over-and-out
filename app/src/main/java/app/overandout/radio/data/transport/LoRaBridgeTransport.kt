@@ -62,7 +62,7 @@ class LoRaBridgeTransport(
         private const val TAG = "LoRaBridgeTransport"
         private val SPP_UUID: UUID = UUID.fromString("00001101-0000-1000-8000-00805F9B34FB")
         private const val RECONNECT_DELAY_MS = 5_000L
-        private const val MAX_LORA_PAYLOAD = 220 // bytes
+        internal const val MAX_LORA_PAYLOAD = 220 // bytes
         private val FRAME_MAGIC = byteArrayOf(0x4F, 0x4F)
     }
 

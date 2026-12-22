@@ -11,6 +11,9 @@ data class SettingsUiState(
     val hangTimeSeconds: Int = 4,
     val totSeconds: Int = 60,
     val busyLockout: Boolean = true,
+    // Power saving — peer heartbeat period (0 = off)
+    val heartbeatIntervalMs: Long = 10_000,
+    val heartbeatLabel: String = "10 sec",
     // Audio
     val squelchLevel: String = "Medium",
     val cueVolume: Float = 0.6f, // 0f–1f

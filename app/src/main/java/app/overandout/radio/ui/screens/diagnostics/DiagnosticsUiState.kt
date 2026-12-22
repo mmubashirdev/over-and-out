@@ -7,7 +7,7 @@ data class DiagnosticsUiState(
     val networkStatus: NetworkStatus = NetworkStatus(),
     val deviceInfo: DeviceInfo = DeviceInfo(),
     val transport: TransportInfo = TransportInfo(),
-    val latencySamples: List<Float> = sampleLatency(),
+    val latencySamples: List<Float> = emptyList(),
 )
 
 data class NetworkStatus(
@@ -34,27 +34,4 @@ data class TransportInfo(
     val peerCount: Int = 0,
 )
 
-/** Seed latency samples used before any real data arrives. */
-private fun sampleLatency(): List<Float> =
-    listOf(
-        40f,
-        55f,
-        48f,
-        62f,
-        70f,
-        58f,
-        65f,
-        72f,
-        60f,
-        80f,
-        75f,
-        68f,
-        90f,
-        85f,
-        78f,
-        92f,
-        88f,
-        95f,
-        82f,
-        100f,
-    )
+

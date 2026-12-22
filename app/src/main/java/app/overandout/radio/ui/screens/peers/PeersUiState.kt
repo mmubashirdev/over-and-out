@@ -5,8 +5,8 @@ package app.overandout.radio.ui.screens.peers
  */
 data class PeersUiState(
     val selectedTab: PeersTab = PeersTab.PEERS,
-    val onlineMembers: List<Peer> = defaultOnline(),
-    val lastSeenMembers: List<Peer> = defaultLastSeen(),
+    val onlineMembers: List<Peer> = emptyList(),
+    val lastSeenMembers: List<Peer> = emptyList(),
 )
 
 enum class PeersTab(
@@ -27,16 +27,4 @@ data class Peer(
     val lastSeenLabel: String = "", // e.g. "2 min ago" – used when !isOnline
 )
 
-private fun defaultOnline() =
-    listOf(
-        Peer("You", "Alpha-01", 5, true),
-        Peer("Bravo", "Alpha-02", 5, true),
-        Peer("Charlie", "Alpha-03", 4, true),
-        Peer("Delta", "Alpha-04", 4, true),
-    )
 
-private fun defaultLastSeen() =
-    listOf(
-        Peer("Echo", "Alpha-05", 0, false, "2 min ago"),
-        Peer("Foxtrot", "Alpha-06", 0, false, "3 min ago"),
-    )

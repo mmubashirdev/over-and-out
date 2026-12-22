@@ -38,7 +38,9 @@ class PeerRepository(
     deviceId: String,
 ) {
     companion object {
-        private const val PING_INTERVAL_MS = 10_000L
+        const val HEARTBEAT_DEFAULT_MS = 10_000L
+        const val HEARTBEAT_OFF_MS = 0L
+        private const val HEARTBEAT_IDLE_MS = 60_000L
     }
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -47,6 +49,20 @@ class PeerRepository(
 
     /** Active radio channel, kept in sync by the service for PING packets. */
     var channel: Int = 1
+
+    /**
+     * Heartbeat period in milliseconds; [HEARTBEAT_OFF_MS] disables periodic
+     * PINGs entirely (manual [radioCheck] still works). Constant PINGing keeps
+     * the radio and CPU awake, so battery-conscious users can stretch or
+     * disable it from Settings.
+     */
+    @Volatile
+    var heartbeatIntervalMs: Long = HEARTBEAT_DEFAULT_MS
+        private set
+
+    fun setHeartbeatInterval(intervalMs: Long) {
+        heartbeatIntervalMs = intervalMs.coerceAtLeast(0)
+    }
 
     /** Live peer list including the local device at position 0. */
     val peers: StateFlow<List<PeerInfo>> =
@@ -84,8 +100,15 @@ class PeerRepository(
 
     private suspend fun pingLoop() {
         while (true) {
-            delay(PING_INTERVAL_MS)
-            radioCheck()
+            val interval = heartbeatIntervalMs
+            if (interval <= HEARTBEAT_OFF_MS) {
+                // Heartbeat disabled — still wake once a minute to pick up a
+                // re-enabled interval without busy-looping.
+                delay(HEARTBEAT_IDLE_MS)
+            } else {
+                delay(interval)
+                radioCheck()
+            }
         }
     }
 }
