@@ -6,7 +6,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 
-val OverAndOutTypography =
+internal fun overAndOutTypography() =
     Typography(
         // Top-bar titles, screen headings
         headlineLarge =

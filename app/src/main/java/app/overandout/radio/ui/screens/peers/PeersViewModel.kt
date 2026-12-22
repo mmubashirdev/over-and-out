@@ -1,8 +1,11 @@
 package app.overandout.radio.ui.screens.peers
 
-import androidx.lifecycle.ViewModel
-import androidx.lifecycle.viewModelScope
+import app.overandout.core.PeerInfo
+import app.overandout.core.TransportChannel
 import app.overandout.radio.data.RadioForegroundService
+import app.overandout.radio.ui.RadioServiceViewModel
+import app.overandout.radio.ui.components.shortName
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -10,63 +13,42 @@ import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.update
 
-/**
- * Manages [PeersUiState] for the Peers screen.
- *
- * Call [attachService] once the Activity has bound to [RadioForegroundService]
- * to start receiving live peer updates.
- */
-class PeersViewModel : ViewModel() {
+/** Manages [PeersUiState] for the Peers screen. */
+class PeersViewModel : RadioServiceViewModel() {
     private val _uiState = MutableStateFlow(PeersUiState())
     val uiState: StateFlow<PeersUiState> = _uiState.asStateFlow()
 
-    private var service: RadioForegroundService? = null
-
-    fun attachService(svc: RadioForegroundService) {
-        service = svc
-
+    override fun CoroutineScope.observe(svc: RadioForegroundService) {
         svc.peerRepository.peers
-            .onEach { peerInfoList ->
-                val now = System.currentTimeMillis()
-                val online =
-                    peerInfoList
-                        .filter { it.isOnline }
-                        .map { info ->
-                            Peer(
-                                callsign = info.callsign,
-                                unitId = info.peerId,
-                                signalLevel = info.signalBars,
-                                isOnline = true,
-                            )
-                        }
-                val lastSeen =
-                    peerInfoList
-                        .filter { !it.isOnline }
-                        .map { info ->
-                            val agoMs = now - info.seenAtMs
-                            val agoMin = (agoMs / 60_000).toInt()
-                            val label =
-                                when {
-                                    agoMin < 1 -> "just now"
-                                    agoMin == 1 -> "1 min ago"
-                                    else -> "$agoMin min ago"
-                                }
-                            Peer(
-                                callsign = info.callsign,
-                                unitId = info.peerId,
-                                signalLevel = 0,
-                                isOnline = false,
-                                lastSeenLabel = label,
-                            )
-                        }
-                _uiState.update { it.copy(onlineMembers = online, lastSeenMembers = lastSeen) }
-            }.launchIn(viewModelScope)
+            .onEach { list ->
+                val self = list.firstOrNull { it.callsign == "You" }
+                _uiState.update { state ->
+                    state.copy(
+                        channel = self?.channel ?: state.channel,
+                        peers = list.map { toPeer(it, isYou = it === self) },
+                    )
+                }
+            }.launchIn(this)
     }
 
     fun selectTab(tab: PeersTab) = _uiState.update { it.copy(selectedTab = tab) }
 
+    /** Announces this phone; every phone in range answers and shows up as online. */
     fun triggerRadioCheck() {
-        // Sends a PING via all transports so every peer can respond with PONG
         service?.peerRepository?.radioCheck()
     }
+
+    private fun toPeer(
+        info: PeerInfo,
+        isYou: Boolean,
+    ) = Peer(
+        callsign = info.callsign,
+        unitId = info.peerId,
+        signalLevel = if (info.isOnline) info.signalBars else 0,
+        isOnline = info.isOnline,
+        isYou = isYou,
+        channel = info.channel,
+        seenAtMs = info.seenAtMs,
+        via = if (info.transport == TransportChannel.NONE) "" else info.transport.shortName(),
+    )
 }

@@ -27,17 +27,11 @@ enum class LogFilter(
 
 enum class LogDirection { TRANSMIT, RECEIVE, ALERT }
 
-/**
- * A single session-log entry.
- *
- * [direction] drives the icon and colour. ALERT is a special emergency row.
- */
+/** A single session-log entry. ALERT is a special emergency row. */
 data class LogEntry(
     val direction: LogDirection,
-    val channel: Int,
-    val timeAgo: String,
+    val title: String,
+    val timestampMs: Long,
     val durationSeconds: Double,
-    val label: String? = null, // override label for special entries (e.g. "Emergency Alert")
+    val lossPercent: Double = 0.0,
 )
-
-

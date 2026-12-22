@@ -5,12 +5,22 @@ package app.overandout.radio.ui.screens.map
  */
 data class SquadMapUiState(
     val selectedTab: MapTab = MapTab.SQUAD_MAP,
-    val peers: List<PeerMarker> = defaultPeers(),
-    val squadName: String = "Squad Alpha",
-    val onlineCount: Int = 4,
-    val signalLevel: Int = 4,
-    val userBearing: Float = 0f, // degrees, for the "You" arrow
-)
+    val peers: List<PeerMarker> = emptyList(),
+    val netName: String = "GUARD",
+    val signalLevel: Int = 0,
+    val rangeMeters: Int = DEFAULT_RANGE,
+    val headingUp: Boolean = false,
+    val sharingLocation: Boolean = false,
+    val hasFix: Boolean = false,
+    val samples: List<SignalSample> = emptyList(),
+) {
+    val onlineCount: Int get() = peers.size
+
+    companion object {
+        const val DEFAULT_RANGE = 200
+        val RANGES = listOf(50, 100, 200, 500, 1_000, 2_000, 5_000)
+    }
+}
 
 enum class MapTab(
     val label: String,
@@ -20,23 +30,19 @@ enum class MapTab(
 }
 
 /**
- * Represents a single peer on the map.
- *
- * [offsetX] and [offsetY] are fractional offsets (0f–1f) relative to the
- * map canvas size, so layout is resolution-independent.
+ * One phone in range. Distance and bearing are measured from this phone and are
+ * null unless both phones share a GPS position.
  */
 data class PeerMarker(
+    val id: String,
     val callsign: String,
-    val distanceMeters: Int,
-    val offsetX: Float, // 0 = left edge, 1 = right edge
-    val offsetY: Float, // 0 = top,       1 = bottom
-    val isYou: Boolean = false,
+    val distanceMeters: Float?,
+    val bearingDegrees: Float?,
 )
 
-private fun defaultPeers() =
-    listOf(
-        PeerMarker("You", 0, 0.50f, 0.52f, isYou = true),
-        PeerMarker("Bravo", 78, 0.78f, 0.28f),
-        PeerMarker("Charlie", 52, 0.18f, 0.46f),
-        PeerMarker("Delta", 91, 0.80f, 0.58f),
-    )
+/** Wi-Fi signal measured where the user walked, relative to where they are now. */
+data class SignalSample(
+    val distanceMeters: Float,
+    val bearingDegrees: Float,
+    val bars: Int,
+)

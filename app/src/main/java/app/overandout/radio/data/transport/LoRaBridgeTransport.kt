@@ -1,5 +1,6 @@
 package app.overandout.radio.data.transport
 
+import android.annotation.SuppressLint
 import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothManager
@@ -8,7 +9,6 @@ import android.content.Context
 import android.util.Log
 import app.overandout.core.Packet
 import app.overandout.core.PacketCodec
-import app.overandout.core.PeerInfo
 import app.overandout.core.TransportChannel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -55,6 +55,7 @@ import java.util.UUID
  *   AT+CRFOP=20   (20 dBm = 100 mW — maximum for most modules)
  * This gives maximum range on the LoRa link.
  */
+@SuppressLint("MissingPermission") // calls are wrapped; without permission the bridge stays off
 class LoRaBridgeTransport(
     private val context: Context,
 ) {
@@ -80,18 +81,24 @@ class LoRaBridgeTransport(
     private val _connected = MutableStateFlow(false)
     val connected: StateFlow<Boolean> = _connected.asStateFlow()
 
-    private val _peers = MutableStateFlow<List<PeerInfo>>(emptyList())
-    val peers: StateFlow<List<PeerInfo>> = _peers.asStateFlow()
-
     private var socket: BluetoothSocket? = null
     private var ins: InputStream? = null
     private var outs: OutputStream? = null
 
     // MAC address of the paired LoRa BT module (set via setDevice before start)
-    private var deviceAddress: String? = null
+    @Volatile private var deviceAddress: String? = null
+    private val writeLock = Any()
 
-    fun setDevice(address: String) {
+    /** Paired devices the user can pick as the bridge: address to name. */
+    @SuppressLint("MissingPermission")
+    fun pairedDevices(): List<Pair<String, String>> =
+        runCatching { btAdapter?.bondedDevices.orEmpty().map { it.address to (it.name ?: it.address) } }
+            .getOrDefault(emptyList())
+
+    fun setDevice(address: String?) {
+        if (address == deviceAddress) return
         deviceAddress = address
+        closeSocket() // the connect loop picks up the new address
     }
 
     fun start() {
@@ -107,12 +114,11 @@ class LoRaBridgeTransport(
         if (!_connected.value) return
         val payload = PacketCodec.encode(packet)
         if (payload.size > MAX_LORA_PAYLOAD) {
-            Log.w(TAG, "Packet too large for LoRa (${payload.size} bytes), dropping")
-            return
+            return // voice does not fit; LoRa only carries control packets
         }
         scope.launch {
             try {
-                outs?.let { writeFrame(it, payload) }
+                synchronized(writeLock) { outs?.let { writeFrame(it, payload) } }
             } catch (e: IOException) {
                 Log.w(TAG, "LoRa send failed: ${e.message}")
                 _connected.value = false
@@ -179,6 +185,7 @@ class LoRaBridgeTransport(
         try {
             while (true) {
                 val frame = readFrame(inp) ?: break
+                if (frame.isEmpty()) continue // damaged frame: resynchronise
                 PacketCodec.decode(frame)?.let { pkt ->
                     _inbound.tryEmit(pkt.copy(transport = TransportChannel.LORA_BRIDGE))
                 }
@@ -229,7 +236,7 @@ class LoRaBridgeTransport(
         val lenHi = inp.read()
         if (lenHi == -1) return null
         val len = lenLo or (lenHi shl 8)
-        if (len <= 0 || len > MAX_LORA_PAYLOAD) return null
+        if (len <= 0 || len > MAX_LORA_PAYLOAD) return ByteArray(0)
         val payload = ByteArray(len)
         var read = 0
         while (read < len) {
@@ -242,7 +249,7 @@ class LoRaBridgeTransport(
         val expected = payload.fold(0) { acc, b -> acc xor (b.toInt() and 0xFF) }
         if (checksum != expected) {
             Log.w(TAG, "LoRa checksum mismatch, dropping frame")
-            return null
+            return ByteArray(0)
         }
         return payload
     }

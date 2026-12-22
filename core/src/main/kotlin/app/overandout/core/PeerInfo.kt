@@ -21,6 +21,9 @@ data class PeerInfo(
     val channel: Int = 1,
     val isRelay: Boolean = false,
     val isOnline: Boolean = false,
+    val latitude: Double? = null,
+    val longitude: Double? = null,
+    val heartbeatMs: Long = 0L,
 ) {
     /** Signal level 0–5 derived from RSSI (Wi-Fi / BT scale). */
     val signalBars: Int

@@ -22,8 +22,8 @@ class PacketTest {
     }
 
     @Test
-    fun `MAX_PAYLOAD_BYTES is 480`() {
-        assertEquals(480, Packet.MAX_PAYLOAD_BYTES)
+    fun `MAX_PAYLOAD_BYTES holds one 20 ms frame`() {
+        assertEquals(640, Packet.MAX_PAYLOAD_BYTES)
     }
 
     @Test

@@ -3,11 +3,7 @@ package app.overandout.radio.data.transport
 import app.overandout.core.Packet
 import app.overandout.core.PacketCodec
 import app.overandout.core.PacketType
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -38,7 +34,6 @@ import java.util.concurrent.CopyOnWriteArrayList
  *    the full encode → UDP → decode cycle intact.
  */
 class UdpMeshLoopbackTest {
-
     // Two sockets on ephemeral localhost ports — Phone A and Phone B.
     private lateinit var socketA: DatagramSocket
     private lateinit var socketB: DatagramSocket
@@ -52,14 +47,16 @@ class UdpMeshLoopbackTest {
 
     @Before
     fun setUp() {
-        socketA = DatagramSocket(null).apply {
-            reuseAddress = true
-            bind(InetSocketAddress(InetAddress.getLoopbackAddress(), 0))
-        }
-        socketB = DatagramSocket(null).apply {
-            reuseAddress = true
-            bind(InetSocketAddress(InetAddress.getLoopbackAddress(), 0))
-        }
+        socketA =
+            DatagramSocket(null).apply {
+                reuseAddress = true
+                bind(InetSocketAddress(InetAddress.getLoopbackAddress(), 0))
+            }
+        socketB =
+            DatagramSocket(null).apply {
+                reuseAddress = true
+                bind(InetSocketAddress(InetAddress.getLoopbackAddress(), 0))
+            }
     }
 
     @After
@@ -70,7 +67,11 @@ class UdpMeshLoopbackTest {
 
     // ── helpers ────────────────────────────────────────────────────────────
 
-    private fun ping(srcId: String, seqNo: Int = 1, channel: Int = 1) = Packet(
+    private fun ping(
+        srcId: String,
+        seqNo: Int = 1,
+        channel: Int = 1,
+    ) = Packet(
         id = "TST${seqNo.toString().padStart(5, '0')}",
         srcId = srcId,
         seqNo = seqNo,
@@ -79,7 +80,10 @@ class UdpMeshLoopbackTest {
         ttl = Packet.DEFAULT_TTL,
     )
 
-    private fun audioPacket(srcId: String, seqNo: Int = 1) = Packet(
+    private fun audioPacket(
+        srcId: String,
+        seqNo: Int = 1,
+    ) = Packet(
         id = "AUD${seqNo.toString().padStart(5, '0')}",
         srcId = srcId,
         seqNo = seqNo,
@@ -91,12 +95,19 @@ class UdpMeshLoopbackTest {
     )
 
     /** Sends [packet] from [from] to [to] over the loopback interface. */
-    private fun send(from: DatagramSocket, to: DatagramSocket, packet: Packet) {
+    private fun send(
+        from: DatagramSocket,
+        to: DatagramSocket,
+        packet: Packet,
+    ) {
         val bytes = PacketCodec.encode(packet)
-        val dgram = DatagramPacket(
-            bytes, bytes.size,
-            InetAddress.getLoopbackAddress(), to.localPort,
-        )
+        val dgram =
+            DatagramPacket(
+                bytes,
+                bytes.size,
+                InetAddress.getLoopbackAddress(),
+                to.localPort,
+            )
         from.send(dgram)
     }
 
@@ -217,15 +228,16 @@ class UdpMeshLoopbackTest {
 
         fun updatePeer(pkt: Packet) {
             val idx = peers.indexOfFirst { it.peerId == pkt.srcId }
-            val updated = app.overandout.core.PeerInfo(
-                peerId = pkt.srcId,
-                callsign = pkt.srcId,
-                transport = app.overandout.core.TransportChannel.UDP_MESH,
-                rssi = null,
-                seenAtMs = System.currentTimeMillis(),
-                channel = pkt.channel,
-                isOnline = true,
-            )
+            val updated =
+                app.overandout.core.PeerInfo(
+                    peerId = pkt.srcId,
+                    callsign = pkt.srcId,
+                    transport = app.overandout.core.TransportChannel.UDP_MESH,
+                    rssi = null,
+                    seenAtMs = System.currentTimeMillis(),
+                    channel = pkt.channel,
+                    isOnline = true,
+                )
             if (idx >= 0) peers[idx] = updated else peers.add(updated)
         }
 
@@ -247,15 +259,16 @@ class UdpMeshLoopbackTest {
 
         fun updatePeer(pkt: Packet) {
             val idx = peers.indexOfFirst { it.peerId == pkt.srcId }
-            val updated = app.overandout.core.PeerInfo(
-                peerId = pkt.srcId,
-                callsign = pkt.srcId,
-                transport = app.overandout.core.TransportChannel.UDP_MESH,
-                rssi = null,
-                seenAtMs = System.currentTimeMillis(),
-                channel = pkt.channel,
-                isOnline = true,
-            )
+            val updated =
+                app.overandout.core.PeerInfo(
+                    peerId = pkt.srcId,
+                    callsign = pkt.srcId,
+                    transport = app.overandout.core.TransportChannel.UDP_MESH,
+                    rssi = null,
+                    seenAtMs = System.currentTimeMillis(),
+                    channel = pkt.channel,
+                    isOnline = true,
+                )
             if (idx >= 0) peers[idx] = updated else peers.add(updated)
         }
 
@@ -267,19 +280,20 @@ class UdpMeshLoopbackTest {
     }
 
     @Test
-    fun `multiple packets in sequence all arrive and decode correctly`() = runBlocking {
-        val count = 10
-        // Send all packets first
-        repeat(count) { i ->
-            send(socketA, socketB, ping(srcId = "PHONEA01", seqNo = i + 1))
-        }
-        listenFor(800, socketB, receivedByB)
+    fun `multiple packets in sequence all arrive and decode correctly`() =
+        runBlocking {
+            val count = 10
+            // Send all packets first
+            repeat(count) { i ->
+                send(socketA, socketB, ping(srcId = "PHONEA01", seqNo = i + 1))
+            }
+            listenFor(800, socketB, receivedByB)
 
-        assertEquals("All $count packets must arrive", count, receivedByB.size)
-        // Sequence numbers must all be present (order may vary over UDP)
-        val seqNos = receivedByB.map { it.seqNo }.toSet()
-        (1..count).forEach { n -> assertTrue("seqNo $n missing", n in seqNos) }
-    }
+            assertEquals("All $count packets must arrive", count, receivedByB.size)
+            // Sequence numbers must all be present (order may vary over UDP)
+            val seqNos = receivedByB.map { it.seqNo }.toSet()
+            (1..count).forEach { n -> assertTrue("seqNo $n missing", n in seqNos) }
+        }
 
     @Test
     fun `TTL field is preserved through encode-decode`() {

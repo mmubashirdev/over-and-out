@@ -1,5 +1,7 @@
 package app.overandout.radio.ui.screens.diagnostics
 
+import android.content.Context
+import android.content.Intent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -24,6 +26,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
@@ -50,7 +53,7 @@ import app.overandout.radio.ui.theme.TextSecondary
  *   - Top bar (back + share)
  *   - Network Status card: connected badge, signal, 3 metric chips, latency chart
  *   - Device Info card: model, Android version, battery
- *   - Transport card: Multicast, Wi-Fi Direct
+ *   - Transport card: every link and its state
  */
 @Composable
 fun DiagnosticsScreen(
@@ -58,6 +61,7 @@ fun DiagnosticsScreen(
     viewModel: DiagnosticsViewModel = viewModel(),
 ) {
     val state by viewModel.uiState.collectAsState()
+    val context = LocalContext.current
 
     Scaffold(
         containerColor = Background,
@@ -66,7 +70,7 @@ fun DiagnosticsScreen(
                 title = "Diagnostics",
                 onNavigateUp = onNavigateUp,
                 actions = {
-                    IconButton(onClick = { /* export diagnostics */ }) {
+                    IconButton(onClick = { shareReport(context, state.report()) }) {
                         Icon(
                             painterResource(R.drawable.ic_share),
                             "Share report",
@@ -118,7 +122,7 @@ fun DiagnosticsScreen(
                         Spacer(Modifier.width(8.dp))
                         Column {
                             Text(
-                                if (state.networkStatus.isConnected) "Connected" else "Disconnected",
+                                if (state.networkStatus.isConnected) "Connected" else "No phones in range",
                                 fontWeight = FontWeight.SemiBold,
                                 color = if (state.networkStatus.isConnected) GreenIndicator else TextSecondary,
                                 fontSize = 14.sp,
@@ -178,8 +182,8 @@ fun DiagnosticsScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
                     DeviceInfoColumn("Model", state.deviceInfo.model)
-                    DeviceInfoColumn("Android", state.deviceInfo.androidVersion.toString())
-                    DeviceInfoColumn("Battery", "${state.deviceInfo.batteryPercent}% 🔋")
+                    DeviceInfoColumn("Android", state.deviceInfo.androidVersion)
+                    DeviceInfoColumn("Battery", state.deviceInfo.batteryLabel)
                 }
                 Spacer(Modifier.height(4.dp))
             }
@@ -192,26 +196,7 @@ fun DiagnosticsScreen(
                 title = "Transport",
             ) {
                 Spacer(Modifier.height(10.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(32.dp),
-                ) {
-                    TransportItem(
-                        label = "Multicast",
-                        available = state.transport.multicastSupported,
-                        badge = if (state.transport.multicastSupported) "Supported" else "Unavailable",
-                    )
-                    TransportItem(
-                        label = "Wi-Fi Direct",
-                        available = state.transport.wifiDirectAvailable,
-                        badge = if (state.transport.wifiDirectAvailable) "Available" else "Unavailable",
-                    )
-                    TransportItem(
-                        label = "Wi-Fi Aware",
-                        available = state.transport.wifiAwareAvailable,
-                        badge = if (state.transport.wifiAwareAvailable) "Available" else "Unavailable",
-                    )
-                }
+                state.transports.forEach { TransportItem(it) }
                 Spacer(Modifier.height(4.dp))
             }
 
@@ -232,25 +217,22 @@ private fun DeviceInfoColumn(
 }
 
 @Composable
-private fun TransportItem(
-    label: String,
-    available: Boolean,
-    badge: String,
-) {
-    Column {
-        Text(label, fontSize = 13.sp, color = TextPrimary, fontWeight = FontWeight.Medium)
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                badge,
-                fontSize = 13.sp,
-                color = if (available) GreenPrimary else TextSecondary,
-            )
-            Spacer(Modifier.width(4.dp))
-            if (available) {
-                Text("✓", color = GreenPrimary, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-            }
-        }
+private fun TransportItem(item: TransportStatus) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Text(item.label, fontSize = 13.sp, color = TextPrimary, fontWeight = FontWeight.Medium)
+        Text(item.status, fontSize = 13.sp, color = if (item.isUp) GreenPrimary else TextSecondary)
     }
+}
+
+private fun shareReport(
+    context: Context,
+    report: String,
+) {
+    val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, report)
+    context.startActivity(Intent.createChooser(send, "Share diagnostics"))
 }
 
 @Preview(showBackground = true, backgroundColor = 0xFF0D0D0D)

@@ -2,9 +2,14 @@
 <SmellBaseline>
   <ManuallySuppressedIssues/>
   <CurrentIssues>
+    <ID>CyclomaticComplexMethod:SettingsRepository.kt:SettingsRepository$private fun read: RadioSettings</ID>
     <ID>ForEachOnRange:RadioMainScreen.kt:1..11</ID>
+    <ID>FunctionNaming:AppMenu.kt:@Composable fun AppMenu</ID>
     <ID>FunctionNaming:AppScaffold.kt:@Composable fun AppScaffold</ID>
     <ID>FunctionNaming:AppScaffold.kt:@Composable private fun AppBottomBar</ID>
+    <ID>FunctionNaming:AppScaffold.kt:@Composable private fun ConfirmEmergencyDialog</ID>
+    <ID>FunctionNaming:AppScaffold.kt:@Composable private fun IncomingAlertDialog</ID>
+    <ID>FunctionNaming:CallsignDialog.kt:@Composable fun CallsignDialog</ID>
     <ID>FunctionNaming:ChannelSelector.kt:@Composable fun ChannelSelector</ID>
     <ID>FunctionNaming:ChannelSelector.kt:@Composable private fun SelectorArrowButton</ID>
     <ID>FunctionNaming:CountdownRing.kt:@Composable fun CountdownRing</ID>
@@ -18,7 +23,6 @@
     <ID>FunctionNaming:LatencyChart.kt:@Composable fun LatencyChart</ID>
     <ID>FunctionNaming:LcdDisplay.kt:@Composable fun LcdDisplay</ID>
     <ID>FunctionNaming:MapCanvas.kt:@Composable fun MapCanvas</ID>
-    <ID>FunctionNaming:MapCanvas.kt:@Composable private fun YouArrow</ID>
     <ID>FunctionNaming:MetricChip.kt:@Composable fun MetricChip</ID>
     <ID>FunctionNaming:MissionProfilesScreen.kt:@Composable fun MissionProfilesScreen</ID>
     <ID>FunctionNaming:MissionProfilesScreen.kt:@Composable private fun ProfileFeaturesSection</ID>
@@ -37,16 +41,6 @@
     <ID>FunctionNaming:ProfileCard.kt:@Composable private fun RadioIndicator</ID>
     <ID>FunctionNaming:PttButton.kt:@Composable fun PttButton</ID>
     <ID>FunctionNaming:RadioControlButton.kt:@Composable fun RadioControlButton</ID>
-    <ID>FunctionNaming:RadioMainScreen.kt:@Composable fun RadioMainScreen</ID>
-    <ID>FunctionNaming:RadioMainScreen.kt:@Composable private fun ChannelLabelContent</ID>
-    <ID>FunctionNaming:RadioMainScreen.kt:@Composable private fun HoleBox</ID>
-    <ID>FunctionNaming:RadioMainScreen.kt:@Composable private fun Hotspot</ID>
-    <ID>FunctionNaming:RadioMainScreen.kt:@Composable private fun LcdPanelContent</ID>
-    <ID>FunctionNaming:RadioMainScreen.kt:@Composable private fun PttHotspot</ID>
-    <ID>FunctionNaming:RadioMainScreen.kt:@Composable private fun RadioMainHeader</ID>
-    <ID>FunctionNaming:RadioMainScreen.kt:@Composable private fun StatusCell</ID>
-    <ID>FunctionNaming:RadioMainScreen.kt:@Composable private fun StatusRowContent</ID>
-    <ID>FunctionNaming:RadioMainScreen.kt:@Preview(showBackground = true, backgroundColor = 0xFF000000, heightDp = 820) @Composable private fun RadioMainScreenPreview</ID>
     <ID>FunctionNaming:RadioStatusRow.kt:@Composable fun RadioStatusRow</ID>
     <ID>FunctionNaming:RadioStatusRow.kt:@Composable private fun StatusDropdownCell</ID>
     <ID>FunctionNaming:RadioStatusRow.kt:@Composable private fun VerticalDivider</ID>
@@ -58,8 +52,16 @@
     <ID>FunctionNaming:SessionLogScreen.kt:@Preview(showBackground = true, backgroundColor = 0xFF0D0D0D) @Composable private fun SessionLogScreenPreview</ID>
     <ID>FunctionNaming:SettingsRow.kt:@Composable fun SettingsRow</ID>
     <ID>FunctionNaming:SettingsScreen.kt:@Composable fun SettingsScreen</ID>
+    <ID>FunctionNaming:SettingsScreen.kt:@Composable private fun AppearanceCard</ID>
+    <ID>FunctionNaming:SettingsScreen.kt:@Composable private fun AudioCard</ID>
+    <ID>FunctionNaming:SettingsScreen.kt:@Composable private fun IdentityCard</ID>
+    <ID>FunctionNaming:SettingsScreen.kt:@Composable private fun LoraDialog</ID>
+    <ID>FunctionNaming:SettingsScreen.kt:@Composable private fun NetworkCard</ID>
+    <ID>FunctionNaming:SettingsScreen.kt:@Composable private fun RadioCard</ID>
+    <ID>FunctionNaming:SettingsScreen.kt:@Composable private fun ScanListDialog</ID>
     <ID>FunctionNaming:SettingsScreen.kt:@Preview(showBackground = true, backgroundColor = 0xFF0D0D0D) @Composable private fun SettingsScreenPreview</ID>
     <ID>FunctionNaming:SignalBars.kt:@Composable fun SignalBars</ID>
+    <ID>FunctionNaming:SquadMapScreen.kt:@Composable private fun LocationBar</ID>
     <ID>FunctionNaming:SquadMapScreen.kt:@Composable private fun MapTabRow</ID>
     <ID>FunctionNaming:SquadMapScreen.kt:@Composable private fun SquadInfoCard</ID>
     <ID>FunctionNaming:SquadMapScreen.kt:@Composable private fun ZoomButton</ID>
@@ -67,7 +69,6 @@
     <ID>FunctionNaming:SquadMapScreen.kt:@OptIn(ExperimentalMaterial3Api::class) @Composable private fun SquadMapTopBar</ID>
     <ID>FunctionNaming:SquadMapScreen.kt:@Preview(showBackground = true, backgroundColor = 0xFF0D0D0D) @Composable private fun SquadMapScreenPreview</ID>
     <ID>FunctionNaming:Theme.kt:@Composable fun OverAndOutTheme</ID>
-    <ID>LongMethod:AudioPipeline.kt:AudioPipeline$private suspend fun playbackLoop</ID>
     <ID>LongMethod:DiagnosticsScreen.kt:@Composable fun DiagnosticsScreen</ID>
     <ID>LongMethod:EmergencyAlertScreen.kt:@Composable fun EmergencyAlertScreen</ID>
     <ID>LongMethod:LcdDisplay.kt:@Composable fun LcdDisplay</ID>
@@ -76,124 +77,107 @@
     <ID>LongMethod:RadioMainScreen.kt:@Composable fun RadioMainScreen</ID>
     <ID>LongMethod:RadioMainScreen.kt:@Composable private fun LcdPanelContent</ID>
     <ID>LongMethod:RadioStatusRow.kt:@Composable fun RadioStatusRow</ID>
-    <ID>LongMethod:SettingsScreen.kt:@Composable fun SettingsScreen</ID>
-    <ID>LoopWithTooManyJumpStatements:AudioPipeline.kt:AudioPipeline$while</ID>
+    <ID>LongMethod:SessionLogScreen.kt:@Composable fun SessionLogScreen</ID>
+    <ID>LongMethod:SquadMapScreen.kt:@OptIn(ExperimentalMaterial3Api::class) @Composable fun SquadMapScreen</ID>
+    <ID>LongMethod:Type.kt:internal fun overAndOutTypography</ID>
     <ID>LoopWithTooManyJumpStatements:LoRaBridgeTransport.kt:LoRaBridgeTransport$while</ID>
-    <ID>LoopWithTooManyJumpStatements:WifiAwareTransport.kt:WifiAwareTransport$while</ID>
-    <ID>LoopWithTooManyJumpStatements:WifiDirectTransport.kt:WifiDirectTransport$while</ID>
-    <ID>MagicNumber:DiagnosticsUiState.kt:100f</ID>
-    <ID>MagicNumber:DiagnosticsUiState.kt:40f</ID>
-    <ID>MagicNumber:DiagnosticsUiState.kt:48f</ID>
-    <ID>MagicNumber:DiagnosticsUiState.kt:55f</ID>
-    <ID>MagicNumber:DiagnosticsUiState.kt:58f</ID>
-    <ID>MagicNumber:DiagnosticsUiState.kt:60f</ID>
-    <ID>MagicNumber:DiagnosticsUiState.kt:62f</ID>
-    <ID>MagicNumber:DiagnosticsUiState.kt:65f</ID>
-    <ID>MagicNumber:DiagnosticsUiState.kt:68f</ID>
-    <ID>MagicNumber:DiagnosticsUiState.kt:70f</ID>
-    <ID>MagicNumber:DiagnosticsUiState.kt:72f</ID>
-    <ID>MagicNumber:DiagnosticsUiState.kt:75f</ID>
-    <ID>MagicNumber:DiagnosticsUiState.kt:78f</ID>
-    <ID>MagicNumber:DiagnosticsUiState.kt:80f</ID>
-    <ID>MagicNumber:DiagnosticsUiState.kt:82f</ID>
-    <ID>MagicNumber:DiagnosticsUiState.kt:85f</ID>
-    <ID>MagicNumber:DiagnosticsUiState.kt:88f</ID>
-    <ID>MagicNumber:DiagnosticsUiState.kt:90f</ID>
-    <ID>MagicNumber:DiagnosticsUiState.kt:92f</ID>
-    <ID>MagicNumber:DiagnosticsUiState.kt:95f</ID>
-    <ID>MagicNumber:DiagnosticsViewModel.kt:DiagnosticsViewModel$3</ID>
-    <ID>MagicNumber:DiagnosticsViewModel.kt:DiagnosticsViewModel$4</ID>
-    <ID>MagicNumber:DiagnosticsViewModel.kt:DiagnosticsViewModel$5</ID>
-    <ID>MagicNumber:DiagnosticsViewModel.kt:DiagnosticsViewModel$50</ID>
-    <ID>MagicNumber:DiagnosticsViewModel.kt:DiagnosticsViewModel$60</ID>
-    <ID>MagicNumber:DiagnosticsViewModel.kt:DiagnosticsViewModel$70</ID>
-    <ID>MagicNumber:DiagnosticsViewModel.kt:DiagnosticsViewModel$80</ID>
-    <ID>MagicNumber:DiagnosticsViewModel.kt:DiagnosticsViewModel$90</ID>
+    <ID>MagicNumber:AppViewModel.kt:AppViewModel$4</ID>
+    <ID>MagicNumber:AudioPipeline.kt:AudioPipeline$0xFF</ID>
+    <ID>MagicNumber:AudioPipeline.kt:AudioPipeline$8</ID>
+    <ID>MagicNumber:DeviceSensors.kt:BatteryMonitor$100</ID>
+    <ID>MagicNumber:DeviceSensors.kt:Haptics$120</ID>
+    <ID>MagicNumber:DeviceSensors.kt:Haptics$200</ID>
+    <ID>MagicNumber:DeviceSensors.kt:Haptics$250</ID>
+    <ID>MagicNumber:DeviceSensors.kt:Haptics$35</ID>
+    <ID>MagicNumber:DeviceSensors.kt:Haptics$60</ID>
+    <ID>MagicNumber:DeviceSensors.kt:Haptics$600</ID>
+    <ID>MagicNumber:DeviceSensors.kt:Haptics$90</ID>
     <ID>MagicNumber:EmergencyAlertViewModel.kt:EmergencyAlertViewModel$1_000L</ID>
+    <ID>MagicNumber:FramedLink.kt:FramedLink.Companion$16</ID>
+    <ID>MagicNumber:FramedLink.kt:FramedLink.Companion$24</ID>
+    <ID>MagicNumber:FramedLink.kt:FramedLink.Companion$8</ID>
     <ID>MagicNumber:LoRaBridgeTransport.kt:LoRaBridgeTransport$0x4F</ID>
     <ID>MagicNumber:LoRaBridgeTransport.kt:LoRaBridgeTransport$0xFF</ID>
     <ID>MagicNumber:LoRaBridgeTransport.kt:LoRaBridgeTransport$200</ID>
     <ID>MagicNumber:LoRaBridgeTransport.kt:LoRaBridgeTransport$8</ID>
-    <ID>MagicNumber:MapCanvas.kt:0.15f</ID>
-    <ID>MagicNumber:MapCanvas.kt:0.28f</ID>
-    <ID>MagicNumber:MapCanvas.kt:0.42f</ID>
+    <ID>MagicNumber:MapCanvas.kt:0xFFFFC107</ID>
+    <ID>MagicNumber:MapCanvas.kt:1.06f</ID>
+    <ID>MagicNumber:MapCanvas.kt:10</ID>
+    <ID>MagicNumber:MapCanvas.kt:12</ID>
+    <ID>MagicNumber:MapCanvas.kt:13</ID>
+    <ID>MagicNumber:MapCanvas.kt:180f</ID>
+    <ID>MagicNumber:MapCanvas.kt:1_000f</ID>
+    <ID>MagicNumber:MapCanvas.kt:2.2f</ID>
+    <ID>MagicNumber:MapCanvas.kt:270f</ID>
+    <ID>MagicNumber:MapCanvas.kt:90f</ID>
     <ID>MagicNumber:PeerListItem.kt:0xFF2A3A2A</ID>
-    <ID>MagicNumber:PeerRepository.kt:PeerRepository$8</ID>
-    <ID>MagicNumber:PeersUiState.kt:4</ID>
-    <ID>MagicNumber:PeersUiState.kt:5</ID>
     <ID>MagicNumber:RadioForegroundService.kt:RadioForegroundService$1000L</ID>
     <ID>MagicNumber:RadioForegroundService.kt:RadioForegroundService$12</ID>
     <ID>MagicNumber:RadioForegroundService.kt:RadioForegroundService$60</ID>
+    <ID>MagicNumber:RadioMainScreen.kt:0.6f</ID>
+    <ID>MagicNumber:RadioMainScreen.kt:0.85f</ID>
     <ID>MagicNumber:RadioMainScreen.kt:0xFF1A1A1A</ID>
     <ID>MagicNumber:RadioMainScreen.kt:0xFF2A2A2A</ID>
-    <ID>MagicNumber:RadioMainScreen.kt:0xFF2E6B00</ID>
     <ID>MagicNumber:RadioMainScreen.kt:0xFF333333</ID>
     <ID>MagicNumber:RadioMainScreen.kt:0xFF555555</ID>
     <ID>MagicNumber:RadioMainScreen.kt:0xFF888888</ID>
     <ID>MagicNumber:RadioMainScreen.kt:11</ID>
-    <ID>MagicNumber:RadioMainViewModel.kt:RadioMainViewModel$3</ID>
-    <ID>MagicNumber:RadioMainViewModel.kt:RadioMainViewModel$4</ID>
-    <ID>MagicNumber:RadioMainViewModel.kt:RadioMainViewModel$5</ID>
-    <ID>MagicNumber:RadioMainViewModel.kt:RadioMainViewModel$50</ID>
-    <ID>MagicNumber:RadioMainViewModel.kt:RadioMainViewModel$60</ID>
-    <ID>MagicNumber:RadioMainViewModel.kt:RadioMainViewModel$70</ID>
-    <ID>MagicNumber:RadioMainViewModel.kt:RadioMainViewModel$80</ID>
-    <ID>MagicNumber:RadioMainViewModel.kt:RadioMainViewModel$90</ID>
     <ID>MagicNumber:RadioStatusRow.kt:0xFF555555</ID>
-    <ID>MagicNumber:SessionLogRepository.kt:SessionLogRepository$200</ID>
-    <ID>MagicNumber:SessionLogUiState.kt:12.4</ID>
-    <ID>MagicNumber:SessionLogUiState.kt:15.2</ID>
-    <ID>MagicNumber:SessionLogUiState.kt:3</ID>
-    <ID>MagicNumber:SessionLogUiState.kt:5</ID>
-    <ID>MagicNumber:SessionLogUiState.kt:7</ID>
-    <ID>MagicNumber:SessionLogUiState.kt:7.9</ID>
-    <ID>MagicNumber:SessionLogUiState.kt:8.7</ID>
-    <ID>MagicNumber:SessionLogUiState.kt:9.1</ID>
-    <ID>MagicNumber:SessionLogViewModel.kt:SessionLogViewModel$3600</ID>
-    <ID>MagicNumber:SessionLogViewModel.kt:SessionLogViewModel$60</ID>
-    <ID>MagicNumber:SquadMapScreen.kt:0xFF2C3E2D</ID>
-    <ID>MagicNumber:SquadMapUiState.kt:0.18f</ID>
-    <ID>MagicNumber:SquadMapUiState.kt:0.28f</ID>
-    <ID>MagicNumber:SquadMapUiState.kt:0.46f</ID>
-    <ID>MagicNumber:SquadMapUiState.kt:0.50f</ID>
-    <ID>MagicNumber:SquadMapUiState.kt:0.52f</ID>
-    <ID>MagicNumber:SquadMapUiState.kt:0.58f</ID>
-    <ID>MagicNumber:SquadMapUiState.kt:0.78f</ID>
-    <ID>MagicNumber:SquadMapUiState.kt:0.80f</ID>
-    <ID>MagicNumber:SquadMapUiState.kt:52</ID>
-    <ID>MagicNumber:SquadMapUiState.kt:78</ID>
-    <ID>MagicNumber:SquadMapUiState.kt:91</ID>
-    <ID>MagicNumber:TransportManager.kt:TransportManager$10_000</ID>
-    <ID>MagicNumber:UdpMeshTransport.kt:UdpMeshTransport$127</ID>
-    <ID>MagicNumber:UdpMeshTransport.kt:UdpMeshTransport$512</ID>
-    <ID>MagicNumber:WifiAwareTransport.kt:WifiAwareTransport$16</ID>
-    <ID>MagicNumber:WifiAwareTransport.kt:WifiAwareTransport$24</ID>
-    <ID>MagicNumber:WifiAwareTransport.kt:WifiAwareTransport$3</ID>
-    <ID>MagicNumber:WifiAwareTransport.kt:WifiAwareTransport$4</ID>
-    <ID>MagicNumber:WifiAwareTransport.kt:WifiAwareTransport$65536</ID>
-    <ID>MagicNumber:WifiAwareTransport.kt:WifiAwareTransport$8</ID>
-    <ID>MagicNumber:WifiDirectTransport.kt:WifiDirectTransport$65536</ID>
-    <ID>MagicNumber:WifiDirectTransport.kt:WifiDirectTransport.Companion$16</ID>
-    <ID>MagicNumber:WifiDirectTransport.kt:WifiDirectTransport.Companion$24</ID>
-    <ID>MagicNumber:WifiDirectTransport.kt:WifiDirectTransport.Companion$3</ID>
-    <ID>MagicNumber:WifiDirectTransport.kt:WifiDirectTransport.Companion$4</ID>
-    <ID>MagicNumber:WifiDirectTransport.kt:WifiDirectTransport.Companion$8</ID>
+    <ID>MagicNumber:SquadMapScreen.kt:0xFF0A120A</ID>
+    <ID>MagicNumber:Theme.kt:0xFFFFB3AE</ID>
+    <ID>MagicNumber:TimeAgo.kt:5</ID>
+    <ID>MatchingDeclarationName:Color.kt:Palette</ID>
     <ID>MatchingDeclarationName:SettingsRow.kt:SettingsTrailing</ID>
+    <ID>MaxLineLength:AppScaffold.kt:val where = if (RoomChannels.isRoomChannel(alert.channel)) "a locked room" else "CH %02d".format(alert.channel)</ID>
+    <ID>MaxLineLength:AppTest.kt:AppTest$eventually("the end is sent") { sent(PacketType.EMERGENCY).count { it.payload.decodeToString() == "OFF|ALPHA" } == 3 }</ID>
+    <ID>MaxLineLength:AppTest.kt:AppTest$private fun shows</ID>
+    <ID>MaxLineLength:AppViewModel.kt:AppViewModel$if (RadioSettings.isValidCallsign(callsign)) service?.settingsRepository?.update { it.copy(callsign = callsign) }</ID>
+    <ID>MaxLineLength:AudioPipeline.kt:AudioPipeline$val minimum = AudioRecord.getMinBufferSize(SAMPLE_RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)</ID>
+    <ID>MaxLineLength:AudioPipeline.kt:AudioPipeline$val minimum = AudioTrack.getMinBufferSize(SAMPLE_RATE, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT)</ID>
+    <ID>MaxLineLength:CallsignDialog.kt:"${RadioSettings.MIN_CALLSIGN} to ${RadioSettings.MAX_CALLSIGN} letters, digits, spaces or dashes."</ID>
+    <ID>MaxLineLength:DiagnosticsUiState.kt:DiagnosticsUiState$appendLine("Phone: ${deviceInfo.model}, Android ${deviceInfo.androidVersion}, battery ${deviceInfo.batteryLabel}")</ID>
+    <ID>MaxLineLength:DiagnosticsViewModel.kt:DiagnosticsViewModel$.</ID>
+    <ID>MaxLineLength:EmergencyAlertScreen.kt:.</ID>
+    <ID>MaxLineLength:FakeAir.kt:FakeAudio$(bytes.indices step 2).count { ((bytes[it].toInt() and 0xFF) or (bytes[it + 1].toInt() shl 8)).toShort() == level }.toLong()</ID>
+    <ID>MaxLineLength:MapCanvas.kt:internal fun formatDistance: String</ID>
+    <ID>MaxLineLength:MapCanvas.kt:label(measurer, "${peer.callsign}\n${formatDistance(distance)}", at + Offset(10.dp.toPx(), -8.dp.toPx()), TextPrimary, 12)</ID>
+    <ID>MaxLineLength:MapCanvas.kt:label(measurer, formatDistance(rangeMeters * fraction), center + Offset(4.dp.toPx(), -radius * fraction), TextSecondary, 10)</ID>
+    <ID>MaxLineLength:MapCanvas.kt:val layout = measurer.measure(text, TextStyle(color = color, fontSize = sizeSp.sp, fontWeight = FontWeight.SemiBold))</ID>
+    <ID>MaxLineLength:MapCanvas.kt:val max = Offset((size.width - layout.size.width).coerceAtLeast(0f), (size.height - layout.size.height).coerceAtLeast(0f))</ID>
+    <ID>MaxLineLength:OverAndOutNavHost.kt:DiagnosticsScreen(onNavigateUp = dropUnlessResumed { navController.navigateUp() }, viewModel = viewModel(owner))</ID>
+    <ID>MaxLineLength:OverAndOutNavHost.kt:MissionProfilesScreen(onNavigateUp = dropUnlessResumed { navController.navigateUp() }, viewModel = viewModel(owner))</ID>
+    <ID>MaxLineLength:OverAndOutNavHost.kt:SessionLogScreen(onNavigateUp = dropUnlessResumed { navController.navigateUp() }, viewModel = viewModel(owner))</ID>
+    <ID>MaxLineLength:OverAndOutNavHost.kt:SettingsScreen(onNavigateUp = dropUnlessResumed { navController.navigateUp() }, viewModel = viewModel(owner))</ID>
+    <ID>MaxLineLength:PeerDiscoveryIntegrationTest.kt:PeerDiscoveryIntegrationTest$private fun repo: PeerRepository</ID>
     <ID>MaxLineLength:PeerRepositoryTest.kt:PeerRepositoryTest$private fun repo: PeerRepository</ID>
     <ID>MaxLineLength:PeersViewModelTest.kt:PeersViewModelTest$PeerInfo(peerId = "A1", callsign = "Alpha", rssi = -50, seenAtMs = System.currentTimeMillis(), isOnline = true)</ID>
     <ID>MaxLineLength:PeersViewModelTest.kt:PeersViewModelTest$PeerInfo(peerId = "C3", callsign = "Charlie", rssi = -70, seenAtMs = System.currentTimeMillis(), isOnline = true)</ID>
-    <ID>MaxLineLength:RadioForegroundService.kt:RadioForegroundService$updateNotification("$transport · $peerCount peer${if (peerCount == 1) "" else "s"} · ${stats.latencyMs} ms")</ID>
+    <ID>MaxLineLength:RadioForegroundService.kt:RadioForegroundService$combine</ID>
+    <ID>MaxLineLength:RadioMainScreen.kt:Hotspot(BTN_SCAN, imgW, imgH, if (state.isScanning) "Stop scanning" else "Scan channels", viewModel::toggleScan)</ID>
     <ID>MaxLineLength:RadioMainScreen.kt:fontWeight = if (ch == state.channel) FontWeight.Bold else FontWeight.Normal</ID>
-    <ID>ReturnCount:AudioPipeline.kt:AudioPipeline$private fun captureLoop</ID>
+    <ID>MaxLineLength:RadioMainScreen.kt:text = if (state.isScanning &amp;&amp; state.statusText == RadioUiState.LISTENING) "Scanning…" else state.statusText</ID>
+    <ID>MaxLineLength:SessionLogDatabase.kt:SessionLogDao$@Query("SELECT * FROM (SELECT * FROM session_log ORDER BY timestampMs DESC, id DESC LIMIT :limit) ORDER BY timestampMs, id")</ID>
+    <ID>MaxLineLength:SettingsScreen.kt:SettingsTrailing.Value(state.wifiSsid ?: "Open settings") { openSystem(context, Settings.ACTION_WIFI_SETTINGS) }</ID>
+    <ID>MaxLineLength:SettingsScreen.kt:val scanLabel = if (settings.scanList.size == RadioSettings.MAX_CHANNEL) "All" else settings.scanList.sorted().joinToString()</ID>
+    <ID>MaxLineLength:SettingsViewModel.kt:SettingsViewModel$fun cycleHangTime</ID>
+    <ID>MaxLineLength:SettingsViewModel.kt:SettingsViewModel$fun cyclePriorityChannel</ID>
+    <ID>MaxLineLength:SquadMapViewModel.kt:SquadMapViewModel$val vector = if (here != null &amp;&amp; latitude != null &amp;&amp; longitude != null) here.vectorTo(latitude, longitude) else null</ID>
+    <ID>MaxLineLength:TransportManager.kt:TransportManager$private val _inbound = MutableSharedFlow&lt;Packet&gt;(extraBufferCapacity = 256, onBufferOverflow = BufferOverflow.DROP_OLDEST)</ID>
+    <ID>MaxLineLength:UdpMeshTransport.kt:UdpMeshTransport$private</ID>
+    <ID>MaxLineLength:UdpMeshTransport.kt:UdpMeshTransport$private val _inbound = MutableSharedFlow&lt;Packet&gt;(extraBufferCapacity = 256, onBufferOverflow = BufferOverflow.DROP_OLDEST)</ID>
+    <ID>MaxLineLength:WifiAwareTransport.kt:WifiAwareTransport$private val _inbound = MutableSharedFlow&lt;Packet&gt;(extraBufferCapacity = 256, onBufferOverflow = BufferOverflow.DROP_OLDEST)</ID>
+    <ID>MaxLineLength:WifiDirectTransport.kt:WifiDirectTransport$private val _inbound = MutableSharedFlow&lt;Packet&gt;(extraBufferCapacity = 256, onBufferOverflow = BufferOverflow.DROP_OLDEST)</ID>
+    <ID>ReturnCount:AudioPipeline.kt:AudioPipeline$@SuppressLint("MissingPermission") // checked in startTransmit() private fun record: Boolean</ID>
+    <ID>ReturnCount:DeviceSensors.kt:LocationTracker$@SuppressLint("MissingPermission") fun setEnabled</ID>
     <ID>ReturnCount:LoRaBridgeTransport.kt:LoRaBridgeTransport$private fun readFrame: ByteArray?</ID>
+    <ID>ReturnCount:RadioForegroundService.kt:RadioForegroundService$private fun onEmergency</ID>
     <ID>ReturnCount:RelayPhoneTransport.kt:RelayPhoneTransport$fun onReceive: Boolean</ID>
-    <ID>SwallowedException:UdpMeshTransport.kt:UdpMeshTransport$e: Exception</ID>
-    <ID>TooGenericExceptionCaught:AudioPipeline.kt:AudioPipeline$e: Exception</ID>
+    <ID>ReturnCount:WifiAwareTransport.kt:WifiAwareTransport.&lt;no name provided&gt;$override fun onMessageReceived</ID>
+    <ID>SwallowedException:UdpMeshLoopbackTest.kt:UdpMeshLoopbackTest$e: java.net.SocketTimeoutException</ID>
     <ID>TooGenericExceptionCaught:LoRaBridgeTransport.kt:LoRaBridgeTransport$e: Exception</ID>
-    <ID>TooGenericExceptionCaught:UdpMeshTransport.kt:UdpMeshTransport$e: Exception</ID>
-    <ID>TooGenericExceptionCaught:WifiAwareTransport.kt:WifiAwareTransport$e: Exception</ID>
-    <ID>TooGenericExceptionCaught:WifiDirectTransport.kt:WifiDirectTransport$e: Exception</ID>
-    <ID>TooManyFunctions:RadioForegroundService.kt:RadioForegroundService : Service</ID>
+    <ID>TooManyFunctions:SettingsViewModel.kt:SettingsViewModel : RadioServiceViewModel</ID>
+    <ID>TooManyFunctions:TransportManager.kt:TransportManager</ID>
     <ID>TooManyFunctions:WifiAwareTransport.kt:WifiAwareTransport</ID>
+    <ID>TooManyFunctions:WifiDirectTransport.kt:WifiDirectTransport</ID>
   </CurrentIssues>
 </SmellBaseline>

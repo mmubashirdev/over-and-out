@@ -1,5 +1,6 @@
 package app.overandout.radio.ui.screens.radio
 
+import app.overandout.core.SquelchLevel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -38,7 +39,6 @@ class RadioMainViewModelTest {
             assertFalse(state.isPttActive)
             assertFalse(state.isLocked)
             assertFalse(state.isScanning)
-            assertFalse(state.isMonitoring)
             assertTrue(state.busyLockout)
             assertEquals(SquelchLevel.MEDIUM, state.squelchLevel)
             assertEquals("Listening\u2026", state.statusText)
@@ -168,13 +168,15 @@ class RadioMainViewModelTest {
         }
 
     @Test
-    fun `toggleMonitor flips isMonitoring`() =
+    fun `cycleTimeLimit steps through the talk limits and wraps`() =
         runTest {
             val vm = RadioMainViewModel()
-            vm.toggleMonitor()
-            assertTrue(vm.uiState.value.isMonitoring)
-            vm.toggleMonitor()
-            assertFalse(vm.uiState.value.isMonitoring)
+            val seen =
+                List(4) {
+                    vm.uiState.value.totSeconds
+                        .also { vm.cycleTimeLimit() }
+                }
+            assertEquals(listOf(60, 90, 120, 30), seen)
         }
 
     @Test

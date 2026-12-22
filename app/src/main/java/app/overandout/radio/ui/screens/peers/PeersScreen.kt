@@ -19,7 +19,6 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.ScrollableTabRow
 import androidx.compose.material3.Tab
@@ -40,6 +39,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.overandout.radio.R
 import app.overandout.radio.ui.components.RadioTitleIcon
+import app.overandout.radio.ui.components.rememberNow
 import app.overandout.radio.ui.screens.peers.components.PeerListItem
 import app.overandout.radio.ui.theme.Background
 import app.overandout.radio.ui.theme.BorderSubtle
@@ -61,12 +61,16 @@ import app.overandout.radio.ui.theme.TextSecondary
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun PeersScreen(viewModel: PeersViewModel = viewModel()) {
+fun PeersScreen(
+    viewModel: PeersViewModel = viewModel(),
+    menu: @Composable () -> Unit = {},
+) {
     val state by viewModel.uiState.collectAsState()
+    val now by rememberNow()
 
     Scaffold(
         containerColor = Background,
-        topBar = { PeersTopBar() },
+        topBar = { PeersTopBar(menu) },
     ) { innerPadding ->
         Column(
             modifier =
@@ -87,24 +91,26 @@ fun PeersScreen(viewModel: PeersViewModel = viewModel()) {
                 item {
                     SectionHeader(
                         icon = R.drawable.ic_nav_peers,
-                        label = "Online Members (${state.onlineMembers.size})",
+                        label = "Online (${state.onlineMembers.size})",
                     )
                 }
                 items(state.onlineMembers) { peer ->
-                    PeerListItem(peer = peer)
+                    PeerListItem(peer = peer, now = now)
                     HorizontalDivider(color = BorderSubtle, thickness = 0.5.dp)
                 }
 
                 // Last Seen header
-                item {
-                    Spacer(Modifier.height(8.dp))
-                    SectionHeader(
-                        icon = null,
-                        label = "Last Seen",
-                    )
+                if (state.lastSeenMembers.isNotEmpty()) {
+                    item {
+                        Spacer(Modifier.height(8.dp))
+                        SectionHeader(
+                            icon = null,
+                            label = "Last Seen",
+                        )
+                    }
                 }
                 items(state.lastSeenMembers) { peer ->
-                    PeerListItem(peer = peer)
+                    PeerListItem(peer = peer, now = now)
                     HorizontalDivider(color = BorderSubtle, thickness = 0.5.dp)
                 }
             }
@@ -139,7 +145,7 @@ fun PeersScreen(viewModel: PeersViewModel = viewModel()) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun PeersTopBar() {
+private fun PeersTopBar(menu: @Composable () -> Unit) {
     TopAppBar(
         title = {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -148,11 +154,7 @@ private fun PeersTopBar() {
                 Text("Over & Out", fontWeight = FontWeight.Bold, color = TextPrimary)
             }
         },
-        navigationIcon = {
-            IconButton(onClick = { /* open drawer */ }) {
-                Icon(painterResource(R.drawable.ic_menu), "Menu", tint = TextPrimary)
-            }
-        },
+        navigationIcon = menu,
         colors = TopAppBarDefaults.topAppBarColors(containerColor = Background),
     )
 }

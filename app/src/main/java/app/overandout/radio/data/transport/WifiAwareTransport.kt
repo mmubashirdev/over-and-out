@@ -1,5 +1,6 @@
 package app.overandout.radio.data.transport
 
+import android.annotation.SuppressLint
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -10,8 +11,8 @@ import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.NetworkRequest
 import android.net.wifi.aware.AttachCallback
+import android.net.wifi.aware.DiscoverySession
 import android.net.wifi.aware.DiscoverySessionCallback
-import android.net.wifi.aware.IdentityChangedListener
 import android.net.wifi.aware.PeerHandle
 import android.net.wifi.aware.PublishConfig
 import android.net.wifi.aware.PublishDiscoverySession
@@ -25,14 +26,16 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
+import androidx.annotation.RequiresApi
+import androidx.core.content.ContextCompat
 import app.overandout.core.Packet
 import app.overandout.core.PacketCodec
-import app.overandout.core.PeerInfo
 import app.overandout.core.TransportChannel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -40,542 +43,369 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
-import java.io.InputStream
-import java.io.OutputStream
+import java.io.IOException
 import java.net.ServerSocket
 import java.net.Socket
 
 /**
- * Wi-Fi Aware (Neighbor Awareness Networking) transport.
+ * Direct phone-to-phone link over Wi-Fi Aware. It needs no access point, so it
+ * works where the campus Wi-Fi blocks phones from reaching each other.
+ * Requires Android 10+ and hardware support; otherwise it stays off.
  *
- * # Why this exists
- * University/enterprise Wi-Fi (e.g. the LGU student network) typically enables
- * **AP client isolation**: the access point drops all client-to-client frames,
- * so UDP broadcast/multicast and unicast between phones never arrive.  Wi-Fi
- * Aware sidesteps the AP entirely — devices discover each other through NAN
- * cluster beaconing on the same channel, then open a direct device-to-device
- * data link.  Two phones on the same isolated SSID can still talk.
+ * Every phone publishes and subscribes. For each pair the higher id is the
+ * client and the lower id the server, so exactly one link is built:
  *
- * # Flow (in-band data path, API 33+)
- * Every device both publishes and subscribes to [SERVICE_NAME]:
+ *  1. The client discovers the server and sends HELLO with its id.
+ *  2. The server requests the network, then immediately answers GO. It must not
+ *     wait for the network first: that only comes up once both sides ask.
+ *  3. The client requests the network and connects to the address it is given.
  *
- *   1. Subscriber discovers publisher → learns publisher's deviceId from
- *      `serviceSpecificInfo`, replies with a hello message carrying its own id.
- *   2. Publisher receives hello → opens a [ServerSocket], requests an aware
- *      network with [WifiAwareNetworkSpecifier] (PSK + port), then sends a
- *      "go" message.
- *   3. Subscriber receives "go" → requests its aware network (no port).
- *   4. Both sides get a [Network]; subscriber reads peer IPv6/port from
- *      [WifiAwareNetworkInfo] and connects; publisher accepts.
- *   5. First bytes on the socket are a text handshake `"OO1:<deviceId>"` so the
- *      accept side can map the socket to a peer.  After that, packets use the
- *      same `[4-byte BE length][PacketCodec payload]` framing as Wi-Fi Direct.
- *
- * Requires API 33+ (in-band data path); older devices fall back to the other
- * transports.  No-op when the hardware lacks NAN support.
+ * Everything except socket traffic runs on the main thread.
  */
+@SuppressLint("MissingPermission") // attach() is guarded; without permission the link stays off
 class WifiAwareTransport(
     private val context: Context,
     private val localDeviceId: String,
 ) {
-    companion object {
-        private const val TAG = "WifiAwareTransport"
-        private const val SERVICE_NAME = "over-and-out-radio"
+    private companion object {
+        const val TAG = "WifiAwareTransport"
+        const val SERVICE_NAME = "over-and-out-radio"
 
-        /** Shared PSK for aware data links — same value on every app install. */
-        private const val LINK_PSK = "OoCampusMesh!2026"
-
-        private const val MSG_ID = 1
-        private val HELLO_PREFIX = "OO1:".toByteArray(Charsets.US_ASCII)
-        private val GO_MSG = "OO2".toByteArray(Charsets.US_ASCII)
-        private const val HANDSHAKE_MAX = 64
+        // Same in every install: it satisfies the API, it is not a secret.
+        const val LINK_PASSPHRASE = "OoCampusMesh!2026"
+        const val HELLO = "OO1:"
+        const val GO = "OO2"
+        const val RETRY_MS = 6_000L
+        const val LINK_TIMEOUT_MS = 20_000
     }
 
+    private class Peer(
+        var handle: PeerHandle,
+        var callback: ConnectivityManager.NetworkCallback? = null,
+        var link: FramedLink? = null,
+        var connecting: Boolean = false,
+    )
+
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val main = Handler(Looper.getMainLooper())
+    private val connectivity = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+    private val aware =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
+            context.packageManager?.hasSystemFeature(PackageManager.FEATURE_WIFI_AWARE) == true
+        ) {
+            context.getSystemService(Context.WIFI_AWARE_SERVICE) as? WifiAwareManager
+        } else {
+            null
+        }
 
-    private val _peers = MutableStateFlow<List<PeerInfo>>(emptyList())
-    val peers: StateFlow<List<PeerInfo>> = _peers.asStateFlow()
-
-    private val _inbound = MutableSharedFlow<Packet>(extraBufferCapacity = 64)
+    private val _inbound = MutableSharedFlow<Packet>(extraBufferCapacity = 256, onBufferOverflow = BufferOverflow.DROP_OLDEST)
     val inbound: SharedFlow<Packet> = _inbound.asSharedFlow()
 
     private val _available = MutableStateFlow(false)
     val available: StateFlow<Boolean> = _available.asStateFlow()
 
-    private val connMgr: ConnectivityManager? =
-        context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
-    private val awareManager: WifiAwareManager? =
-        context.getSystemService(Context.WIFI_AWARE_SERVICE) as? WifiAwareManager
-
-    private val supported: Boolean =
-        Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-            context.packageManager.hasSystemFeature(PackageManager.FEATURE_WIFI_AWARE)
-
-    private val uiHandler = Handler(Looper.getMainLooper())
-
+    private var running = false
+    private var attaching = false
     private var session: WifiAwareSession? = null
-    private var publishSession: PublishDiscoverySession? = null
-    private var subscribeSession: SubscribeDiscoverySession? = null
-    private var serverSocket: ServerSocket? = null
+    private var publishing: PublishDiscoverySession? = null
+    private var subscribing: SubscribeDiscoverySession? = null
+    private var server: ServerSocket? = null
+    private val peers = HashMap<String, Peer>()
 
-    // peerId → open socket streams
-    private val connections = mutableMapOf<String, Pair<InputStream, OutputStream>>()
-
-    // PeerHandle → peerId (learned from serviceSpecificInfo or hello message)
-    private val handleToPeer = mutableMapOf<PeerHandle, String>()
-
-    // peerId → live aware Network + its callback (for cleanup)
-    private val peerNetworks = mutableMapOf<String, Network>()
-    private val peerCallbacks = mutableMapOf<String, ConnectivityManager.NetworkCallback>()
-
-    // peerIds with a data link already requested/established
-    private val linkedPeers = mutableSetOf<String>()
-
-    private var acceptJob: kotlinx.coroutines.Job? = null
-    private var attached = false
-
-    // ── Lifecycle ───────────────────────────────────────────────────────────
+    @Volatile private var links: List<FramedLink> = emptyList()
 
     fun start() {
-        if (!supported || awareManager == null || connMgr == null) {
-            Log.w(TAG, "Wi-Fi Aware unsupported on this device")
-            return
-        }
-        context.registerReceiver(stateReceiver, IntentFilter(WifiAwareManager.ACTION_WIFI_AWARE_STATE_CHANGED))
-        if (!awareManager.isAvailable) {
-            Log.w(TAG, "Wi-Fi Aware currently unavailable")
-            return
-        }
-        attach()
+        if (aware == null || connectivity == null) return
+        running = true
+        ContextCompat.registerReceiver(
+            context,
+            stateReceiver,
+            IntentFilter(WifiAwareManager.ACTION_WIFI_AWARE_STATE_CHANGED),
+            ContextCompat.RECEIVER_EXPORTED,
+        )
+        main.post(::maintain)
     }
 
     fun stop() {
+        if (running) {
+            running = false
+            runCatching { context.unregisterReceiver(stateReceiver) }
+        }
+        main.removeCallbacksAndMessages(null)
         teardown()
         scope.cancel()
-        runCatching { context.unregisterReceiver(stateReceiver) }
     }
 
+    fun send(packet: Packet) {
+        val targets = links
+        if (targets.isEmpty()) return
+        val payload = PacketCodec.encode(packet)
+        targets.forEach { it.send(payload) }
+    }
+
+    /** Attaches when possible and repeats HELLO until each link is up. */
+    private fun maintain() {
+        if (!running || Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return
+        if (session == null) {
+            attach()
+        } else {
+            peers.forEach { (id, peer) -> if (localDeviceId > id && peer.callback == null) sendHello(peer.handle) }
+        }
+        main.postDelayed(::maintain, RETRY_MS)
+    }
+
+    @RequiresApi(Build.VERSION_CODES.Q)
     private fun attach() {
-        if (attached) return
-        attached = true
-        awareManager?.attach(
-            object : AttachCallback() {
-                override fun onAttached(s: WifiAwareSession) {
-                    session = s
-                    _available.value = true
-                    publish()
-                    subscribe()
-                    startAcceptLoop()
-                }
+        val manager = aware
+        if (attaching || manager?.isAvailable != true) return
+        attaching = true
+        runCatching {
+            manager.attach(
+                object : AttachCallback() {
+                    override fun onAttached(opened: WifiAwareSession) {
+                        attaching = false
+                        if (!running) return opened.close()
+                        session = opened
+                        begin(opened)
+                    }
 
-                override fun onAttachFailed() {
-                    Log.w(TAG, "Wi-Fi Aware attach failed")
-                    _available.value = false
-                }
-            },
-            object : IdentityChangedListener() {
-                override fun onIdentityChanged(macAddress: ByteArray) = Unit
-            },
-            uiHandler,
-        )
+                    override fun onAttachFailed() {
+                        attaching = false
+                    }
+                },
+                main,
+            )
+        }.onFailure {
+            attaching = false
+            Log.w(TAG, "Attach refused: ${it.message}")
+        }
     }
 
-    private fun publish() {
-        val s = session ?: return
-        val config =
-            PublishConfig
-                .Builder()
-                .setServiceName(SERVICE_NAME)
-                .setServiceSpecificInfo(localDeviceId.toByteArray(Charsets.US_ASCII))
-                .build()
-        s.publish(config, publishCallback, uiHandler)
+    @RequiresApi(Build.VERSION_CODES.Q)
+    private fun begin(opened: WifiAwareSession) {
+        val socket =
+            try {
+                ServerSocket(0)
+            } catch (e: IOException) {
+                Log.w(TAG, "No server socket: ${e.message}")
+                return teardown()
+            }
+        server = socket
+        scope.launch { accept(socket) }
+        runCatching {
+            opened.publish(
+                PublishConfig
+                    .Builder()
+                    .setServiceName(SERVICE_NAME)
+                    .setServiceSpecificInfo(localDeviceId.toByteArray(Charsets.US_ASCII))
+                    .build(),
+                publishCallback,
+                main,
+            )
+            opened.subscribe(SubscribeConfig.Builder().setServiceName(SERVICE_NAME).build(), subscribeCallback, main)
+            _available.value = true
+        }.onFailure {
+            Log.w(TAG, "Discovery refused: ${it.message}")
+            teardown()
+        }
     }
-
-    private fun subscribe() {
-        val s = session ?: return
-        val config =
-            SubscribeConfig
-                .Builder()
-                .setServiceName(SERVICE_NAME)
-                .build()
-        s.subscribe(config, subscribeCallback, uiHandler)
-    }
-
-    // ── Discovery callbacks ─────────────────────────────────────────────────
 
     private val publishCallback =
         object : DiscoverySessionCallback() {
-            override fun onPublishStarted(s: PublishDiscoverySession) {
-                publishSession = s
-                Log.d(TAG, "Aware publish started")
+            override fun onPublishStarted(started: PublishDiscoverySession) {
+                publishing = started
             }
 
             override fun onMessageReceived(
-                peerHandle: PeerHandle,
+                handle: PeerHandle,
                 message: ByteArray,
             ) {
-                // Subscriber hello: "OO1:<peerDeviceId>"
-                if (message.size > HELLO_PREFIX.size &&
-                    message.copyOfRange(0, HELLO_PREFIX.size).contentEquals(HELLO_PREFIX)
-                ) {
-                    val peerId =
-                        String(message, HELLO_PREFIX.size, message.size - HELLO_PREFIX.size, Charsets.US_ASCII)
-                            .trimEnd('\u0000')
-                    if (peerId.isNotBlank() && peerId != localDeviceId) {
-                        handleToPeer[peerHandle] = peerId
-                        updatePeer(peerId)
-                        ensureServerLink(peerId, peerHandle)
-                    }
+                val text = message.toString(Charsets.US_ASCII)
+                if (!text.startsWith(HELLO) || Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return
+                val peerId = text.removePrefix(HELLO)
+                val session = publishing ?: return
+                val port = server?.localPort ?: return
+                if (peerId.isBlank() || peerId <= localDeviceId) return
+                val peer = peers.getOrPut(peerId) { Peer(handle) }
+                peer.handle = handle
+                if (peer.link != null) return
+                if (peer.callback == null) {
+                    requestLink(peerId, peer, session, port)
                 }
+                runCatching { session.sendMessage(handle, 0, GO.toByteArray(Charsets.US_ASCII)) }
             }
 
-            override fun onServiceLost(
-                peerHandle: PeerHandle,
-                reason: Int,
-            ) {
-                handleToPeer[peerHandle]?.let { cleanupPeer(it) }
-            }
+            override fun onSessionTerminated() = teardown()
         }
 
     private val subscribeCallback =
         object : DiscoverySessionCallback() {
-            override fun onSubscribeStarted(s: SubscribeDiscoverySession) {
-                subscribeSession = s
-                Log.d(TAG, "Aware subscribe started")
+            override fun onSubscribeStarted(started: SubscribeDiscoverySession) {
+                subscribing = started
             }
 
             override fun onServiceDiscovered(
-                peerHandle: PeerHandle,
-                serviceSpecificInfo: ByteArray,
-                matchFilter: MutableList<ByteArray>,
+                handle: PeerHandle,
+                info: ByteArray?,
+                filters: MutableList<ByteArray>?,
             ) {
-                val peerId = String(serviceSpecificInfo, Charsets.US_ASCII).trimEnd('\u0000')
-                if (peerId.isBlank() || peerId == localDeviceId) return
-                handleToPeer[peerHandle] = peerId
-                updatePeer(peerId)
-
-                // Announce ourselves so the publisher can build the data link
-                val hello = HELLO_PREFIX + localDeviceId.toByteArray(Charsets.US_ASCII)
-                subscribeSession?.sendMessage(peerHandle, MSG_ID, hello)
+                val peerId = info?.toString(Charsets.US_ASCII).orEmpty()
+                if (peerId.isBlank() || peerId >= localDeviceId) return // the other phone is the client
+                val peer = peers.getOrPut(peerId) { Peer(handle) }
+                peer.handle = handle
+                if (peer.callback == null) sendHello(handle)
             }
 
             override fun onMessageReceived(
-                peerHandle: PeerHandle,
+                handle: PeerHandle,
                 message: ByteArray,
             ) {
-                // Publisher go-ahead → we are the client side of the data link
-                if (message.contentEquals(GO_MSG)) {
-                    val peerId = handleToPeer[peerHandle] ?: return
-                    ensureClientLink(peerId, peerHandle)
-                }
+                if (message.toString(Charsets.US_ASCII) != GO || Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return
+                val session = subscribing ?: return
+                val (peerId, peer) = peers.entries.firstOrNull { it.value.handle == handle } ?: return
+                if (peer.callback == null) requestLink(peerId, peer, session, port = null)
             }
 
-            override fun onServiceLost(
-                peerHandle: PeerHandle,
-                reason: Int,
-            ) {
-                handleToPeer[peerHandle]?.let { cleanupPeer(it) }
-            }
+            override fun onSessionTerminated() = teardown()
         }
 
-    // ── Data-link setup ─────────────────────────────────────────────────────
-
-    /** We are the publisher/server: open ServerSocket port, request network, reply GO. */
-    private fun ensureServerLink(
-        peerId: String,
-        peerHandle: PeerHandle,
-    ) {
-        if (!linkedPeers.add(peerId)) return
-        val port = serverSocket?.localPort
-        val pub = publishSession
-        if (port == null || port == 0 || pub == null) {
-            linkedPeers.remove(peerId)
-            return
-        }
-        val specifier =
-            WifiAwareNetworkSpecifier
-                .Builder(pub, peerHandle)
-                .setPskPassphrase(LINK_PSK)
-                .setPort(port)
-                .build()
-        requestLink(
-            peerId = peerId,
-            specifier = specifier,
-            isClient = false,
-            peerHandle = peerHandle,
-            onUp = { pub.sendMessage(peerHandle, MSG_ID, GO_MSG) },
-        )
+    private fun sendHello(handle: PeerHandle) {
+        runCatching { subscribing?.sendMessage(handle, 0, "$HELLO$localDeviceId".toByteArray(Charsets.US_ASCII)) }
     }
 
-    /** We are the subscriber/client: request network without a port, then connect. */
-    private fun ensureClientLink(
-        peerId: String,
-        peerHandle: PeerHandle,
-    ) {
-        if (!linkedPeers.add(peerId)) return
-        val sub = subscribeSession
-        if (sub == null) {
-            linkedPeers.remove(peerId)
-            return
-        }
-        val specifier =
-            WifiAwareNetworkSpecifier
-                .Builder(sub, peerHandle)
-                .setPskPassphrase(LINK_PSK)
-                .build()
-        requestLink(peerId, specifier, isClient = true, peerHandle = peerHandle, onUp = {})
-    }
-
+    /** [port] is set on the server side only. */
+    @RequiresApi(Build.VERSION_CODES.Q)
     private fun requestLink(
         peerId: String,
-        specifier: android.net.NetworkSpecifier,
-        isClient: Boolean,
-        peerHandle: PeerHandle,
-        onUp: () -> Unit,
+        peer: Peer,
+        session: DiscoverySession,
+        port: Int?,
     ) {
-        val request =
-            NetworkRequest
-                .Builder()
-                .addTransportType(NetworkCapabilities.TRANSPORT_WIFI_AWARE)
-                .setNetworkSpecifier(specifier)
-                .build()
         val callback =
             object : ConnectivityManager.NetworkCallback() {
-                override fun onAvailable(network: Network) {
-                    peerNetworks[peerId] = network
-                    onUp()
-                }
-
                 override fun onCapabilitiesChanged(
                     network: Network,
-                    caps: NetworkCapabilities,
+                    capabilities: NetworkCapabilities,
                 ) {
-                    if (!isClient) return
-                    val info = caps.transportInfo as? WifiAwareNetworkInfo ?: return
-                    scope.launch { connectClient(peerId, network, info) }
+                    val info = capabilities.transportInfo as? WifiAwareNetworkInfo ?: return
+                    if (port != null || peer.connecting || peer.link != null) return
+                    peer.connecting = true
+                    scope.launch { connect(peerId, network, info) }
                 }
 
-                override fun onLost(network: Network) {
-                    cleanupPeer(peerId)
-                }
+                override fun onLost(network: Network) = dropPeerLink(peerId)
+
+                override fun onUnavailable() = dropPeerLink(peerId)
             }
-        peerCallbacks[peerId]?.let { runCatching { connMgr?.unregisterNetworkCallback(it) } }
-        peerCallbacks[peerId] = callback
-        connMgr?.requestNetwork(request, callback)
-    }
-
-    // ── Socket IO ───────────────────────────────────────────────────────────
-
-    private fun startAcceptLoop() {
-        if (acceptJob?.isActive == true) return
-        acceptJob =
-            scope.launch {
-                val ss =
-                    try {
-                        ServerSocket(0).also { serverSocket = it }
-                    } catch (e: Exception) {
-                        Log.w(TAG, "Aware server socket failed: ${e.message}")
-                        return@launch
-                    }
-                Log.d(TAG, "Aware server on port ${ss.localPort}")
-                while (!ss.isClosed) {
-                    val sock = runCatching { ss.accept() }.getOrNull() ?: break
-                    scope.launch { handleAcceptedSocket(sock) }
-                }
-            }
-    }
-
-    /** Server side: read the "OO1:<peerId>" handshake, then framed packets. */
-    private fun handleAcceptedSocket(sock: Socket) {
-        try {
-            val ins = sock.getInputStream()
-            val peerId =
-                readHandshake(ins) ?: run {
-                    sock.close()
-                    return
-                }
-            if (peerId == localDeviceId || connections.containsKey(peerId)) {
-                sock.close()
-                return
-            }
-            connections[peerId] = ins to sock.getOutputStream()
-            updatePeer(peerId)
-            Log.d(TAG, "Aware link up with $peerId (server)")
-            readLoop(sock, ins, peerId)
-        } catch (e: Exception) {
-            Log.w(TAG, "Aware accept handling failed: ${e.message}")
-            runCatching { sock.close() }
+        runCatching {
+            val specifier =
+                WifiAwareNetworkSpecifier
+                    .Builder(session, peer.handle)
+                    .setPskPassphrase(LINK_PASSPHRASE)
+                    .apply { if (port != null) setPort(port) }
+                    .build()
+            val request =
+                NetworkRequest
+                    .Builder()
+                    .addTransportType(NetworkCapabilities.TRANSPORT_WIFI_AWARE)
+                    .setNetworkSpecifier(specifier)
+                    .build()
+            peer.callback = callback
+            connectivity?.requestNetwork(request, callback, main, LINK_TIMEOUT_MS)
+        }.onFailure {
+            peer.callback = null
+            Log.w(TAG, "Link to $peerId refused: ${it.message}")
         }
     }
 
-    /** Client side: connect to the publisher's aware address, send handshake. */
-    private fun connectClient(
+    @RequiresApi(Build.VERSION_CODES.Q)
+    private fun connect(
         peerId: String,
         network: Network,
         info: WifiAwareNetworkInfo,
     ) {
-        if (connections.containsKey(peerId)) return
         try {
-            val sock = network.socketFactory.createSocket(info.peerIpv6Addr, info.port)
-            val outs = sock.getOutputStream()
-            outs.write(("OO1:$localDeviceId\n").toByteArray(Charsets.US_ASCII))
-            outs.flush()
-            val ins = sock.getInputStream()
-            connections[peerId] = ins to outs
-            updatePeer(peerId)
-            Log.d(TAG, "Aware link up with $peerId (client)")
-            readLoop(sock, ins, peerId)
-        } catch (e: Exception) {
-            Log.w(TAG, "Aware client connect failed: ${e.message}")
-            cleanupPeer(peerId)
+            val socket = network.socketFactory.createSocket(info.peerIpv6Addr, info.port)
+            // The first frame says who we are; packets follow.
+            socket.getOutputStream().write(FramedLink.frame("$HELLO$localDeviceId".toByteArray(Charsets.US_ASCII)))
+            main.post { addLink(peerId, socket) }
+        } catch (e: IOException) {
+            Log.w(TAG, "Connect to $peerId failed: ${e.message}")
+            main.post { dropPeerLink(peerId) }
         }
     }
 
-    private fun readHandshake(ins: InputStream): String? {
-        val buf = ByteArray(HANDSHAKE_MAX)
-        var n = 0
-        while (n < buf.size) {
-            val b = ins.read()
-            if (b == -1) return null
-            if (b == '\n'.code) break
-            buf[n++] = b.toByte()
+    private fun accept(socket: ServerSocket) {
+        while (!socket.isClosed) {
+            val client = runCatching { socket.accept() }.getOrNull() ?: break
+            scope.launch {
+                val hello = runCatching { FramedLink.readFrame(client.getInputStream()) }.getOrNull()
+                val text = hello?.toString(Charsets.US_ASCII).orEmpty()
+                if (text.startsWith(HELLO)) {
+                    main.post { addLink(text.removePrefix(HELLO), client) }
+                } else {
+                    runCatching { client.close() }
+                }
+            }
         }
-        val line = String(buf, 0, n, Charsets.US_ASCII)
-        return line.removePrefix("OO1:").takeIf { it.isNotBlank() }
     }
 
-    private fun readLoop(
-        sock: Socket,
-        ins: InputStream,
+    private fun addLink(
         peerId: String,
+        socket: Socket,
     ) {
-        try {
-            while (true) {
-                val header = ins.readExactly(4) ?: break
-                val len =
-                    ((header[0].toInt() and 0xFF) shl 24) or
-                        ((header[1].toInt() and 0xFF) shl 16) or
-                        ((header[2].toInt() and 0xFF) shl 8) or
-                        (header[3].toInt() and 0xFF)
-                if (len <= 0 || len > 65536) break
-                val body = ins.readExactly(len) ?: break
-                PacketCodec.decode(body)?.let { pkt ->
-                    _inbound.tryEmit(pkt.copy(transport = TransportChannel.WIFI_AWARE))
-                }
-            }
-        } catch (e: Exception) {
-            Log.d(TAG, "Aware read ended for $peerId: ${e.message}")
-        } finally {
-            runCatching { sock.close() }
-            cleanupPeer(peerId)
+        val peer = peers[peerId]
+        if (!running || peer == null) {
+            runCatching { socket.close() }
+            return
         }
-    }
-
-    // ── Send / peers ────────────────────────────────────────────────────────
-
-    fun send(packet: Packet) {
-        val payload = PacketCodec.encode(packet)
-        val frame = ByteArray(4 + payload.size)
-        frame[0] = (payload.size shr 24).toByte()
-        frame[1] = (payload.size shr 16).toByte()
-        frame[2] = (payload.size shr 8).toByte()
-        frame[3] = payload.size.toByte()
-        System.arraycopy(payload, 0, frame, 4, payload.size)
-        scope.launch {
-            connections.values.toList().forEach { (_, out) ->
-                runCatching {
-                    out.write(frame)
-                    out.flush()
-                }
-            }
-        }
-    }
-
-    private fun updatePeer(peerId: String) {
-        val current = _peers.value.toMutableList()
-        val idx = current.indexOfFirst { it.peerId == peerId }
-        val updated =
-            PeerInfo(
-                peerId = peerId,
-                callsign = peerId,
-                transport = TransportChannel.WIFI_AWARE,
-                seenAtMs = System.currentTimeMillis(),
-                isOnline = true,
+        val link =
+            FramedLink(
+                socket,
+                scope,
+                onPacket = { _inbound.tryEmit(it.copy(transport = TransportChannel.WIFI_AWARE)) },
+                onClosed = { closed -> main.post { if (peers[peerId]?.link === closed) dropPeerLink(peerId) } },
             )
-        if (idx >= 0) current[idx] = updated else current.add(updated)
-        _peers.value = current
+        peer.link?.close()
+        peer.link = link
+        peer.connecting = false
+        links = peers.values.mapNotNull { it.link }
+        link.start()
+        Log.i(TAG, "Direct link to $peerId is up")
     }
 
-    private fun cleanupPeer(peerId: String) {
-        connections.remove(peerId)?.let { (ins, outs) ->
-            runCatching { ins.close() }
-            runCatching { outs.close() }
-        }
-        peerNetworks.remove(peerId)
-        peerCallbacks.remove(peerId)?.let {
-            runCatching { connMgr?.unregisterNetworkCallback(it) }
-        }
-        linkedPeers.remove(peerId)
-        handleToPeer.entries.removeAll { it.value == peerId }
-        _peers.value =
-            _peers.value.map {
-                if (it.peerId == peerId) it.copy(isOnline = false, seenAtMs = 0L) else it
-            }
+    /** Forgets the link but keeps the peer, so [maintain] can try again. */
+    private fun dropPeerLink(peerId: String) {
+        val peer = peers[peerId] ?: return
+        peer.link?.close()
+        peer.link = null
+        peer.connecting = false
+        peer.callback?.let { runCatching { connectivity?.unregisterNetworkCallback(it) } }
+        peer.callback = null
+        links = peers.values.mapNotNull { it.link }
     }
-
-    // ── Teardown ────────────────────────────────────────────────────────────
 
     private fun teardown() {
-        attached = false
-        acceptJob?.cancel()
-        runCatching { publishSession?.close() }
-        runCatching { subscribeSession?.close() }
-        publishSession = null
-        subscribeSession = null
+        peers.keys.toList().forEach(::dropPeerLink)
+        peers.clear()
+        runCatching { publishing?.close() }
+        runCatching { subscribing?.close() }
         runCatching { session?.close() }
+        runCatching { server?.close() }
+        publishing = null
+        subscribing = null
         session = null
+        server = null
         _available.value = false
-        connections.values.forEach { (ins, outs) ->
-            runCatching { ins.close() }
-            runCatching { outs.close() }
-        }
-        connections.clear()
-        peerCallbacks.values.forEach { runCatching { connMgr?.unregisterNetworkCallback(it) } }
-        peerCallbacks.clear()
-        peerNetworks.clear()
-        linkedPeers.clear()
-        handleToPeer.clear()
-        runCatching { serverSocket?.close() }
-        serverSocket = null
     }
 
     private val stateReceiver =
         object : BroadcastReceiver() {
             override fun onReceive(
-                context: Context,
+                ctx: Context,
                 intent: Intent,
             ) {
-                if (intent.action == WifiAwareManager.ACTION_WIFI_AWARE_STATE_CHANGED) {
-                    val mgr = awareManager ?: return
-                    if (!mgr.isAvailable) {
-                        Log.w(TAG, "Wi-Fi Aware became unavailable — tearing down")
-                        scope.launch { teardown() }
-                    } else if (!attached) {
-                        attach()
-                    }
-                }
+                if (aware?.isAvailable != true) teardown()
             }
         }
-}
-
-/** Reads exactly [n] bytes; null on EOF. */
-private fun InputStream.readExactly(n: Int): ByteArray? {
-    val buf = ByteArray(n)
-    var offset = 0
-    while (offset < n) {
-        val read = read(buf, offset, n - offset)
-        if (read == -1) return null
-        offset += read
-    }
-    return buf
 }

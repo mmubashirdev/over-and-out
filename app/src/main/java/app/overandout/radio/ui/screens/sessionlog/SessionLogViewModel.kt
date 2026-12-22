@@ -1,9 +1,10 @@
 package app.overandout.radio.ui.screens.sessionlog
 
-import androidx.lifecycle.ViewModel
-import androidx.lifecycle.viewModelScope
 import app.overandout.radio.data.RadioForegroundService
+import app.overandout.radio.data.RoomChannels
 import app.overandout.radio.data.repository.SessionLogRepository
+import app.overandout.radio.ui.RadioServiceViewModel
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -11,62 +12,47 @@ import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.update
 
-/**
- * Manages [SessionLogUiState] for the Session Log screen.
- *
- * Call [attachService] once bound to [RadioForegroundService] to receive
- * live TX/RX events from [SessionLogRepository].
- */
-class SessionLogViewModel : ViewModel() {
+/** Shows the history kept by [SessionLogRepository], newest first. */
+class SessionLogViewModel : RadioServiceViewModel() {
     private val _uiState = MutableStateFlow(SessionLogUiState())
     val uiState: StateFlow<SessionLogUiState> = _uiState.asStateFlow()
 
-    private var repository: SessionLogRepository? = null
-
-    fun attachService(svc: RadioForegroundService) {
-        repository = svc.sessionLogRepository
-
+    override fun CoroutineScope.observe(svc: RadioForegroundService) {
         svc.sessionLogRepository.log
-            .onEach { events ->
-                val entries =
-                    events
-                        .map { e ->
-                            LogEntry(
-                                direction =
-                                    when (e.direction) {
-                                        SessionLogRepository.Direction.TX -> LogDirection.TRANSMIT
-                                        SessionLogRepository.Direction.RX -> LogDirection.RECEIVE
-                                        SessionLogRepository.Direction.ALERT -> LogDirection.ALERT
-                                    },
-                                channel = e.channel,
-                                timeAgo = formatAgo(e.timestampMs),
-                                durationSeconds = e.durationMs / 1000.0,
-                                label =
-                                    if (e.direction == SessionLogRepository.Direction.ALERT) {
-                                        "Emergency Alert"
-                                    } else {
-                                        null
-                                    },
-                            )
-                        }.reversed() // newest first
-                _uiState.update { it.copy(entries = entries) }
-            }.launchIn(viewModelScope)
+            .onEach { events -> _uiState.update { it.copy(entries = events.asReversed().map(::toEntry)) } }
+            .launchIn(this)
     }
 
     fun selectFilter(filter: LogFilter) = _uiState.update { it.copy(selectedFilter = filter) }
 
     fun clearLog() {
-        repository?.clear()
-        _uiState.update { it.copy(entries = emptyList()) }
+        service?.sessionLogRepository?.clear()
     }
 
-    private fun formatAgo(timestampMs: Long): String {
-        val agoMs = System.currentTimeMillis() - timestampMs
-        val agoSec = agoMs / 1_000
-        return when {
-            agoSec < 60 -> "$agoSec sec ago"
-            agoSec < 3600 -> "${agoSec / 60} min ago"
-            else -> "${agoSec / 3600} hr ago"
-        }
+    private fun toEntry(event: SessionLogRepository.LogEvent): LogEntry {
+        val where = if (RoomChannels.isRoomChannel(event.channel)) "Room" else "CH %02d".format(event.channel)
+        val who = event.callsign.ifBlank { event.srcId }.ifBlank { "Unknown" }
+        val direction =
+            when (event.direction) {
+                SessionLogRepository.Direction.TX -> LogDirection.TRANSMIT
+                SessionLogRepository.Direction.RX -> LogDirection.RECEIVE
+                SessionLogRepository.Direction.ALERT -> LogDirection.ALERT
+            }
+        return LogEntry(
+            direction = direction,
+            title =
+                when (direction) {
+                    LogDirection.TRANSMIT -> "Transmit • $where"
+                    LogDirection.RECEIVE -> "$who • $where"
+                    LogDirection.ALERT -> "Emergency Alert • $who"
+                },
+            timestampMs = event.timestampMs,
+            durationSeconds = event.durationMs / MILLIS_PER_SECOND,
+            lossPercent = event.lossPercent,
+        )
+    }
+
+    private companion object {
+        const val MILLIS_PER_SECOND = 1000.0
     }
 }

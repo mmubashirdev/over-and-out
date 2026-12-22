@@ -1,5 +1,7 @@
 package app.overandout.radio.ui.screens.emergency
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -9,7 +11,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -18,6 +22,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -33,6 +40,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.overandout.radio.R
+import app.overandout.radio.ui.components.holdToTalk
 import app.overandout.radio.ui.screens.emergency.components.CountdownRing
 import app.overandout.radio.ui.theme.AlertRed
 import app.overandout.radio.ui.theme.AlertRedDark
@@ -40,6 +48,7 @@ import app.overandout.radio.ui.theme.AlertRedSurface
 import app.overandout.radio.ui.theme.Black
 import app.overandout.radio.ui.theme.OverAndOutTheme
 import app.overandout.radio.ui.theme.White
+import kotlinx.coroutines.flow.first
 
 /**
  * Emergency Alert — Screen 07.
@@ -50,14 +59,23 @@ import app.overandout.radio.ui.theme.White
  */
 @Composable
 fun EmergencyAlertScreen(
-    onCancelAlert: () -> Unit,
+    onClose: () -> Unit,
     viewModel: EmergencyAlertViewModel = viewModel(),
 ) {
     val state by viewModel.uiState.collectAsState()
 
-    LaunchedEffect(viewModel) {
-        viewModel.onAlertExpired = onCancelAlert
+    var started by rememberSaveable { mutableStateOf(false) }
+
+    LaunchedEffect(Unit) {
+        if (!started) {
+            viewModel.startAlert()
+            started = true
+        }
+        // Read the flow itself: the collected state is one frame behind and would close the screen at once.
+        viewModel.uiState.first { !it.isActive }
+        onClose()
     }
+    BackHandler { viewModel.endAlert() }
 
     Box(
         modifier =
@@ -89,7 +107,8 @@ fun EmergencyAlertScreen(
             modifier =
                 Modifier
                     .fillMaxSize()
-                    .padding(horizontal = 32.dp),
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 32.dp, vertical = 48.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {
@@ -115,26 +134,47 @@ fun EmergencyAlertScreen(
             Spacer(Modifier.height(8.dp))
 
             Text(
-                text = "Broadcasting on CH %02d…".format(state.broadcastChannel),
+                text =
+                    when (state.peerCount) {
+                        0 -> "Sending on all channels. No phones in range yet."
+                        1 -> "Sending on all channels. 1 phone in range."
+                        else -> "Sending on all channels. ${state.peerCount} phones in range."
+                    },
                 fontSize = 15.sp,
                 color = White.copy(alpha = 0.8f),
                 textAlign = TextAlign.Center,
             )
 
-            Spacer(Modifier.height(40.dp))
+            Spacer(Modifier.height(32.dp))
 
             CountdownRing(
                 secondsRemaining = state.countdownSeconds,
-                totalSeconds = 30,
+                totalSeconds = EmergencyAlertUiState.ALERT_SECONDS,
             )
 
-            Spacer(Modifier.height(48.dp))
+            Spacer(Modifier.height(32.dp))
+
+            Box(
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .height(72.dp)
+                        .background(if (state.isTalking) AlertRed else White.copy(alpha = 0.15f), RoundedCornerShape(12.dp))
+                        .holdToTalk(viewModel::onPttDown, viewModel::onPttUp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    if (state.isTalking) "Talking…" else "Hold to talk",
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 17.sp,
+                    color = White,
+                )
+            }
+
+            Spacer(Modifier.height(16.dp))
 
             Button(
-                onClick = {
-                    viewModel.cancelAlert()
-                    onCancelAlert()
-                },
+                onClick = viewModel::endAlert,
                 modifier =
                     Modifier
                         .fillMaxWidth()
@@ -184,6 +224,6 @@ private fun DrawScope.drawHazardStripes() {
 @Composable
 private fun EmergencyAlertScreenPreview() {
     OverAndOutTheme {
-        EmergencyAlertScreen(onCancelAlert = {})
+        EmergencyAlertScreen(onClose = {})
     }
 }

@@ -1,60 +1,124 @@
 package app.overandout.radio.ui.screens.map
 
-import androidx.lifecycle.ViewModel
-import androidx.lifecycle.viewModelScope
+import android.location.Location
+import app.overandout.core.PeerInfo
 import app.overandout.radio.data.RadioForegroundService
+import app.overandout.radio.data.RoomChannels
+import app.overandout.radio.ui.RadioServiceViewModel
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.update
-import kotlin.math.cos
-import kotlin.math.sin
 
 /**
- * Manages [SquadMapUiState] for the Squad Map screen.
+ * Manages [SquadMapUiState]: an offline radar centred on this phone.
  *
- * Without GPS the map is relative: "You" sit at the centre (0.5, 0.5) and
- * peers are placed at angles derived from their peer-id hash, spaced by an
- * estimated distance derived from RSSI (stronger = closer to centre).
- *
- * This keeps the map useful without requiring location permissions or GPS fix.
+ * Positions come from GPS and only from phones that chose to share them. The
+ * heatmap is built from the signal this phone measured while moving.
  */
-class SquadMapViewModel : ViewModel() {
+class SquadMapViewModel : RadioServiceViewModel() {
+    private class Measurement(
+        val latitude: Double,
+        val longitude: Double,
+        val bars: Int,
+    )
+
     private val _uiState = MutableStateFlow(SquadMapUiState())
     val uiState: StateFlow<SquadMapUiState> = _uiState.asStateFlow()
 
-    fun attachService(svc: RadioForegroundService) {
-        svc.peerRepository.peers
-            .onEach { peers ->
-                val online = peers.filter { it.isOnline }
-                val markers =
-                    online.mapIndexed { idx, info ->
-                        if (info.callsign == "You") {
-                            PeerMarker("You", 0, 0.50f, 0.52f, isYou = true)
-                        } else {
-                            // Distribute peers in a ring; RSSI controls radius
-                            val angle = (idx.toDouble() / maxOf(online.size - 1, 1)) * 2 * Math.PI
-                            val rssiNorm = ((info.rssi ?: -80) + 100).coerceIn(0, 60) / 60.0 // 0..1
-                            val radius = 0.15 + (1 - rssiNorm) * 0.25 // 0.15..0.40 of canvas
-                            val distMeters = ((1 - rssiNorm) * 200).toInt()
-                            PeerMarker(
-                                callsign = info.callsign,
-                                distanceMeters = distMeters,
-                                offsetX = (0.50 + radius * cos(angle)).toFloat().coerceIn(0.05f, 0.95f),
-                                offsetY = (0.52 + radius * sin(angle)).toFloat().coerceIn(0.05f, 0.95f),
-                            )
+    private val measurements = ArrayDeque<Measurement>()
+
+    override fun CoroutineScope.observe(svc: RadioForegroundService) {
+        svc.settingsRepository.state
+            .onEach { s -> _uiState.update { it.copy(sharingLocation = s.shareLocation) } }
+            .launchIn(this)
+        combine(svc.channel, svc.room) { channel, room -> RoomChannels.displayName(channel, room?.name) }
+            .onEach { name -> _uiState.update { it.copy(netName = name) } }
+            .launchIn(this)
+        combine(svc.transportManager.peers, svc.location.location) { peers, here -> peers to here }
+            .onEach { (peers, here) -> show(peers.filter { it.isOnline }, here) }
+            .launchIn(this)
+    }
+
+    private fun show(
+        online: List<PeerInfo>,
+        here: Location?,
+    ) {
+        val bars = online.maxOfOrNull { it.signalBars } ?: 0
+        if (here != null && online.any { it.rssi != null }) measure(here, bars)
+        _uiState.update { state ->
+            state.copy(
+                peers = online.map { toMarker(it, here) },
+                signalLevel = bars,
+                hasFix = here != null,
+                samples =
+                    if (here == null) {
+                        emptyList()
+                    } else {
+                        measurements.map {
+                            val (distance, bearing) = here.vectorTo(it.latitude, it.longitude)
+                            SignalSample(distance, bearing, it.bars)
                         }
-                    }
-                _uiState.update { state ->
-                    state.copy(
-                        peers = markers,
-                        onlineCount = online.size,
-                    )
-                }
-            }.launchIn(viewModelScope)
+                    },
+            )
+        }
+    }
+
+    private fun toMarker(
+        info: PeerInfo,
+        here: Location?,
+    ): PeerMarker {
+        val latitude = info.latitude
+        val longitude = info.longitude
+        val vector = if (here != null && latitude != null && longitude != null) here.vectorTo(latitude, longitude) else null
+        return PeerMarker(info.peerId, info.callsign, vector?.first, vector?.second)
+    }
+
+    private fun measure(
+        here: Location,
+        bars: Int,
+    ) {
+        val last = measurements.lastOrNull()
+        if (last != null && here.vectorTo(last.latitude, last.longitude).first < SAMPLE_SPACING_METERS) return
+        measurements.addLast(Measurement(here.latitude, here.longitude, bars))
+        if (measurements.size > MAX_SAMPLES) measurements.removeFirst()
+    }
+
+    /** Distance in metres and bearing in degrees. */
+    private fun Location.vectorTo(
+        latitude: Double,
+        longitude: Double,
+    ): Pair<Float, Float> {
+        val result = FloatArray(2)
+        Location.distanceBetween(this.latitude, this.longitude, latitude, longitude, result)
+        return result[0] to result[1]
     }
 
     fun selectTab(tab: MapTab) = _uiState.update { it.copy(selectedTab = tab) }
+
+    fun zoomIn() = zoom(-1)
+
+    fun zoomOut() = zoom(1)
+
+    private fun zoom(step: Int) =
+        _uiState.update {
+            val ranges = SquadMapUiState.RANGES
+            it.copy(rangeMeters = ranges[(ranges.indexOf(it.rangeMeters) + step).coerceIn(ranges.indices)])
+        }
+
+    fun toggleHeadingUp() = _uiState.update { it.copy(headingUp = !it.headingUp) }
+
+    fun setSharing(enabled: Boolean) {
+        service?.settingsRepository?.update { it.copy(shareLocation = enabled) }
+        if (enabled) service?.retryLocation()
+    }
+
+    private companion object {
+        const val SAMPLE_SPACING_METERS = 4f
+        const val MAX_SAMPLES = 300
+    }
 }

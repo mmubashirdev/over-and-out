@@ -2,11 +2,37 @@
 <SmellBaseline>
   <ManuallySuppressedIssues/>
   <CurrentIssues>
+    <ID>ComplexCondition:RadioReceiver.kt:RadioReceiver$settings.silentMode || (voice == null &amp;&amp; sound == null &amp;&amp; noise == 0.0 &amp;&amp; !receiving)</ID>
+    <ID>ComplexCondition:RadioReceiver.kt:RadioReceiver$sounds.isEmpty() &amp;&amp; siren &amp;&amp; !transmitting &amp;&amp; !suspended &amp;&amp; stream == null</ID>
+    <ID>ComplexCondition:RadioReceiver.kt:RadioReceiver$transmitting || suspended || !(receiving || settings.squelch == SquelchLevel.OPEN)</ID>
+    <ID>CyclomaticComplexMethod:PeerTable.kt:PeerTable$@Synchronized fun onPacket: Boolean</ID>
+    <ID>CyclomaticComplexMethod:RadioReceiver.kt:RadioReceiver$private fun onVoicePacket</ID>
     <ID>EqualsNullCall:PacketTest.kt:PacketTest$equals(null)</ID>
     <ID>MagicNumber:PacketType.kt:PacketType.ACK$0x06</ID>
+    <ID>MagicNumber:PacketType.kt:PacketType.CALL$0x09</ID>
     <ID>MagicNumber:PacketType.kt:PacketType.EMERGENCY$0x05</ID>
+    <ID>MagicNumber:PacketType.kt:PacketType.END$0x08</ID>
     <ID>MagicNumber:PacketType.kt:PacketType.PONG$0x03</ID>
     <ID>MagicNumber:PacketType.kt:PacketType.RELAY$0x04</ID>
+    <ID>MagicNumber:PacketType.kt:PacketType.START$0x07</ID>
+    <ID>MagicNumber:PeerTable.kt:Presence.Companion$600_000L</ID>
+    <ID>MagicNumber:PttStateMachine.kt:PttStateMachine$1000L</ID>
+    <ID>MagicNumber:RadioReceiver.kt:RadioReceiver$1000L</ID>
+    <ID>MagicNumber:RadioSettings.kt:SquelchLevel.LOW$0.020</ID>
+    <ID>MagicNumber:RadioSettings.kt:SquelchLevel.MEDIUM$0.008</ID>
+    <ID>MagicNumber:RadioSettings.kt:SquelchLevel.OPEN$0.014</ID>
+    <ID>MagicNumber:RadioSounds.kt:VoiceFilter.Biquad.Companion$2</ID>
+    <ID>MaxLineLength:RadioLogicTest.kt:RoomCipherTest$Packet(id = "A1", srcId = "ALPHA", seqNo = 7, channel = 40, type = PacketType.AUDIO, payload = ByteArray(640) { it.toByte() })</ID>
+    <ID>MaxLineLength:RadioReceiver.kt:RadioReceiver$current == null -&gt; if (emergency || accepts(packet.channel, nowMs)) begin(packet, emergency, nowMs) else null</ID>
+    <ID>MaxLineLength:RadioReceiver.kt:RadioReceiver$val canScan = settings.scanEnabled &amp;&amp; channel in 1..RadioSettings.MAX_CHANNEL &amp;&amp; packetChannel in settings.scanList</ID>
+    <ID>MaxLineLength:RadioReceiverTest.kt:RadioReceiverTest$private fun List&lt;ShortArray?&gt;.voiceFrames</ID>
+    <ID>MaxLineLength:RadioReceiverTest.kt:RadioReceiverTest$receiver.configure(RadioSettings(scanEnabled = true, scanList = setOf(1, 3, 4), priorityChannel = 1, hangTimeSeconds = 4))</ID>
+    <ID>MaxLineLength:RoomCipher.kt:RoomCipher$private fun header</ID>
+    <ID>ReturnCount:JitterBuffer.kt:JitterBuffer$fun pop: Pop</ID>
     <ID>ReturnCount:PacketCodec.kt:PacketCodec$fun decode: Packet?</ID>
+    <ID>ReturnCount:PeerTable.kt:PeerTable$@Synchronized fun onPacket: Boolean</ID>
+    <ID>ReturnCount:PeerTable.kt:Presence.Companion$fun decode: Presence?</ID>
+    <ID>ReturnCount:RadioReceiver.kt:RadioReceiver$private fun accepts: Boolean</ID>
+    <ID>ReturnCount:RadioReceiver.kt:RadioReceiver$private fun onVoicePacket</ID>
   </CurrentIssues>
 </SmellBaseline>

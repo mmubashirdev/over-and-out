@@ -17,7 +17,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.overandout.radio.data.RoomChannels
 import app.overandout.radio.ui.components.SignalBars
+import app.overandout.radio.ui.components.timeAgo
 import app.overandout.radio.ui.screens.peers.Peer
 import app.overandout.radio.ui.theme.GreenIndicator
 import app.overandout.radio.ui.theme.TextPrimary
@@ -29,8 +31,10 @@ import app.overandout.radio.ui.theme.TextSecondary
 @Composable
 fun PeerListItem(
     peer: Peer,
+    now: Long,
     modifier: Modifier = Modifier,
 ) {
+    val where = if (RoomChannels.isRoomChannel(peer.channel)) "Room" else "CH %02d".format(peer.channel)
     Row(
         modifier =
             modifier
@@ -65,7 +69,7 @@ fun PeerListItem(
                 color = TextPrimary,
             )
             Text(
-                text = peer.unitId,
+                text = listOf(where, peer.via, peer.unitId).filter { it.isNotEmpty() }.joinToString(" • "),
                 fontSize = 12.sp,
                 color = TextSecondary,
             )
@@ -73,10 +77,10 @@ fun PeerListItem(
 
         // Trailing: signal bars (online) or last-seen label (offline)
         if (peer.isOnline) {
-            SignalBars(level = peer.signalLevel)
+            if (!peer.isYou) SignalBars(level = peer.signalLevel)
         } else {
             Text(
-                text = peer.lastSeenLabel,
+                text = timeAgo(peer.seenAtMs, now),
                 fontSize = 12.sp,
                 color = TextSecondary,
             )

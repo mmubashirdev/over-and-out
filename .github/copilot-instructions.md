@@ -1,6 +1,6 @@
 # Copilot instructions
 
-Read `CONTEXT.md`, `ARCHITECTURE.md`, and `REPO_MAP.md` for the verified project state and structure. The radio behavior is not implemented yet; do not infer requirements from the project name or reference materials.
+Read `CONTEXT.md`, `ARCHITECTURE.md`, and `REPO_MAP.md` for the verified project state and structure.
 
 ## Stack
 

@@ -5,7 +5,6 @@ package app.overandout.radio.ui.screens.radio
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -22,6 +21,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -41,13 +41,18 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -56,6 +61,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import app.overandout.radio.R
 import app.overandout.radio.ui.components.RadioTitleIcon
 import app.overandout.radio.ui.components.SignalBars
+import app.overandout.radio.ui.components.holdToTalk
 import app.overandout.radio.ui.theme.AlertRed
 import app.overandout.radio.ui.theme.Background
 import app.overandout.radio.ui.theme.GreenIndicator
@@ -104,6 +110,7 @@ private val BTN_CALL = Spot(0.7532f, 0.5680f, 1.0000f, 0.6872f)
 private val BTN_LOCK = Spot(0.0000f, 0.6872f, 0.2468f, 0.8100f)
 private val BTN_LOG = Spot(0.7532f, 0.6872f, 1.0000f, 0.8100f)
 private val BTN_PTT = Spot(0.2056f, 0.5435f, 0.7944f, 0.8415f)
+private val BTN_EMERGENCY = Spot(0.0000f, 0.2250f, 0.0800f, 0.3600f) // orange side button
 
 // ── Screen ────────────────────────────────────────────────────────────────────
 
@@ -111,9 +118,9 @@ private val BTN_PTT = Spot(0.2056f, 0.5435f, 0.7944f, 0.8415f)
 fun RadioMainScreen(
     onNavigateToLog: () -> Unit,
     onNavigateToEmergency: () -> Unit,
-    onNavigateToMissions: () -> Unit,
     onNavigateToSettings: () -> Unit,
     viewModel: RadioMainViewModel = viewModel(),
+    menu: @Composable () -> Unit = {},
 ) {
     val state by viewModel.uiState.collectAsState()
     var showChannelPicker by remember { mutableStateOf(false) }
@@ -125,7 +132,7 @@ fun RadioMainScreen(
                 .fillMaxSize()
                 .background(Background),
     ) {
-        RadioMainHeader(onNavigateToSettings = onNavigateToSettings)
+        RadioMainHeader(onNavigateToSettings = onNavigateToSettings, menu = menu)
 
         BoxWithConstraints(
             modifier =
@@ -191,7 +198,7 @@ fun RadioMainScreen(
                                 DropdownMenuItem(
                                     text = {
                                         Text(
-                                            text = if (ch == 1) "01 · GUARD (open)" else "Channel %02d".format(ch),
+                                            text = if (ch == 1) "01 · GUARD" else "Channel %02d".format(ch),
                                             color = if (ch == state.channel) GreenPrimary else TextPrimary,
                                             fontWeight = if (ch == state.channel) FontWeight.Bold else FontWeight.Normal,
                                         )
@@ -217,21 +224,24 @@ fun RadioMainScreen(
                     StatusRowContent(
                         state = state,
                         onCycleSquelch = viewModel::cycleSquelch,
+                        onCycleTimeLimit = viewModel::cycleTimeLimit,
                         onToggleBusyLockout = viewModel::toggleBusyLockout,
                     )
                 }
 
                 // ── Button hotspots ───────────────────────────────────────
-                Hotspot(BTN_CH_LEFT, imgW, imgH) { viewModel.decrementChannel() }
-                Hotspot(BTN_CH_RIGHT, imgW, imgH) { viewModel.incrementChannel() }
-                Hotspot(BTN_SCAN, imgW, imgH) { viewModel.toggleScan() }
-                Hotspot(BTN_CALL, imgW, imgH) { /* future */ }
-                Hotspot(BTN_LOCK, imgW, imgH) { showRoomDialog = true }
-                Hotspot(BTN_LOG, imgW, imgH) { onNavigateToLog() }
+                Hotspot(BTN_EMERGENCY, imgW, imgH, "Emergency alert", onNavigateToEmergency)
+                Hotspot(BTN_CH_LEFT, imgW, imgH, "Previous channel", viewModel::decrementChannel)
+                Hotspot(BTN_CH_RIGHT, imgW, imgH, "Next channel", viewModel::incrementChannel)
+                Hotspot(BTN_SCAN, imgW, imgH, if (state.isScanning) "Stop scanning" else "Scan channels", viewModel::toggleScan)
+                Hotspot(BTN_CALL, imgW, imgH, "Call everyone on this channel", viewModel::sendCall)
+                Hotspot(BTN_LOCK, imgW, imgH, "Locked room") { showRoomDialog = true }
+                Hotspot(BTN_LOG, imgW, imgH, "Session log", onNavigateToLog)
                 PttHotspot(
                     BTN_PTT,
                     imgW,
                     imgH,
+                    active = state.isPttActive,
                     onDown = viewModel::onPttDown,
                     onUp = viewModel::onPttUp,
                 )
@@ -256,7 +266,10 @@ fun RadioMainScreen(
 }
 
 @Composable
-private fun RadioMainHeader(onNavigateToSettings: () -> Unit) {
+private fun RadioMainHeader(
+    onNavigateToSettings: () -> Unit,
+    menu: @Composable () -> Unit,
+) {
     Box(
         modifier =
             Modifier
@@ -264,15 +277,7 @@ private fun RadioMainHeader(onNavigateToSettings: () -> Unit) {
                 .height(74.dp)
                 .padding(horizontal = 8.dp),
     ) {
-        Icon(
-            painter = painterResource(R.drawable.ic_menu),
-            contentDescription = null,
-            tint = TextPrimary,
-            modifier =
-                Modifier
-                    .align(Alignment.CenterStart)
-                    .size(28.dp),
-        )
+        Box(Modifier.align(Alignment.CenterStart)) { menu() }
 
         Row(
             modifier = Modifier.align(Alignment.Center),
@@ -370,17 +375,19 @@ private fun LcdPanelContent(
                         ),
             )
             Text(
-                text = "  ${if (state.isConnected) "Ready" else "Offline"}",
+                text = if (state.isConnected) "  Ready" else "  No peers",
                 fontSize = 12.sp,
                 fontWeight = FontWeight.Bold,
-                color = if (state.isConnected) Color(0xFF2E6B00) else LcdText,
+                color = LcdText,
             )
             Text(
                 text = "  Net: ${state.channelName}",
                 fontSize = 11.sp,
-                color = LcdText.copy(alpha = 0.65f),
+                color = LcdText.copy(alpha = 0.8f),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
             )
-            Spacer(Modifier.weight(1f))
             Text(
                 text = "👥${state.peerCount}  🔋${if (state.batteryPercent < 0) "--" else "${state.batteryPercent}%"}",
                 fontSize = 11.sp,
@@ -424,7 +431,7 @@ private fun LcdPanelContent(
 
             // Channel number – centre
             Text(
-                text = "CH %02d".format(state.channel),
+                text = if (state.isInRoom) "ROOM" else "CH %02d".format(state.channel),
                 fontFamily = FontFamily.Monospace,
                 fontWeight = FontWeight.ExtraBold,
                 fontSize = 30.sp,
@@ -453,7 +460,8 @@ private fun LcdPanelContent(
             contentAlignment = Alignment.Center,
         ) {
             Text(
-                text = state.statusText,
+                text = if (state.isScanning && state.statusText == RadioUiState.LISTENING) "Scanning…" else state.statusText,
+                maxLines = 1,
                 fontFamily = FontFamily.Monospace,
                 fontSize = 12.sp,
                 color = LcdText,
@@ -493,6 +501,8 @@ private fun ChannelLabelContent(
             fontSize = 14.sp,
             fontWeight = FontWeight.SemiBold,
             color = TextPrimary,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
         )
     }
 }
@@ -500,9 +510,9 @@ private fun ChannelLabelContent(
 // ── Locked room dialog ────────────────────────────────────────────────────────
 
 /**
- * Join/create a locked room: a name plus a 4-digit code. The code maps to a
- * private wire channel (16–255) so only members with the same code hear each
- * other. Shows a Leave button when already inside a room.
+ * Join/create a locked room: a name plus a 4-digit code. Voice in a room is
+ * encrypted with a key made from both, so everyone must enter the same name and
+ * code. Shows a Leave button when already inside a room.
  */
 private const val MAX_ROOM_NAME_LEN = 24
 private const val ROOM_CODE_LEN = 4
@@ -516,7 +526,7 @@ private fun RoomDialog(
 ) {
     var name by remember { mutableStateOf(state.roomName ?: "") }
     var code by remember { mutableStateOf(state.roomCode ?: "") }
-    val codeValue = code.filter(Char::isDigit).take(ROOM_CODE_LEN).toIntOrNull()
+    val codeValue = code.takeIf { it.length == ROOM_CODE_LEN }?.toIntOrNull()
     val canJoin = name.isNotBlank() && codeValue != null
 
     AlertDialog(
@@ -534,7 +544,7 @@ private fun RoomDialog(
                 name = name,
                 code = code,
                 onNameChange = { name = it.take(MAX_ROOM_NAME_LEN) },
-                onCodeChange = { code = it.filter(Char::isDigit).take(ROOM_CODE_LEN) },
+                onCodeChange = { code = it.filter { c -> c in '0'..'9' }.take(ROOM_CODE_LEN) },
             )
         },
         confirmButton = {
@@ -571,14 +581,14 @@ private fun RoomDialogBody(
         if (state.isInRoom) {
             Text(
                 "In room \"${state.roomName}\" (code ${state.roomCode}). " +
-                    "Only members with this code can hear you.",
+                    "Only phones with the same name and code can hear you.",
                 color = TextSecondary,
                 fontSize = 13.sp,
             )
         } else {
             Text(
-                "Rooms are private nets. Share the name and 4-digit code with " +
-                    "your group — different codes can't hear each other.",
+                "Rooms are private and encrypted. Everyone must enter the same " +
+                    "room name and 4-digit code.",
                 color = TextSecondary,
                 fontSize = 13.sp,
             )
@@ -596,6 +606,7 @@ private fun RoomDialogBody(
                 onValueChange = onCodeChange,
                 label = { Text("4-digit code", color = TextSecondary) },
                 singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
                 modifier = Modifier.fillMaxWidth(),
             )
         }
@@ -608,6 +619,7 @@ private fun RoomDialogBody(
 private fun StatusRowContent(
     state: RadioUiState,
     onCycleSquelch: () -> Unit,
+    onCycleTimeLimit: () -> Unit,
     onToggleBusyLockout: () -> Unit,
 ) {
     Row(
@@ -629,7 +641,7 @@ private fun StatusRowContent(
         StatusCell(
             label = "TOT",
             value = "${state.totSeconds}s  ▾",
-            onClick = { /* future */ },
+            onClick = onCycleTimeLimit,
             modifier = Modifier.weight(1f),
         )
         Box(Modifier.width(1.dp).height(32.dp).background(Color(0xFF333333)))
@@ -682,6 +694,7 @@ private fun Hotspot(
     spot: Spot,
     imgW: Dp,
     imgH: Dp,
+    label: String,
     onClick: () -> Unit,
 ) {
     Box(
@@ -691,11 +704,9 @@ private fun Hotspot(
                 .size(
                     width = imgW * (spot.ex - spot.sx),
                     height = imgH * (spot.ey - spot.sy),
-                ).clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                    onClick = onClick,
-                ),
+                ).clip(RoundedCornerShape(12.dp))
+                .clickable(onClickLabel = label, role = Role.Button, onClick = onClick)
+                .semantics { contentDescription = label },
     )
 }
 
@@ -704,6 +715,7 @@ private fun PttHotspot(
     spot: Spot,
     imgW: Dp,
     imgH: Dp,
+    active: Boolean,
     onDown: () -> Unit,
     onUp: () -> Unit,
 ) {
@@ -714,15 +726,16 @@ private fun PttHotspot(
                 .size(
                     width = imgW * (spot.ex - spot.sx),
                     height = imgH * (spot.ey - spot.sy),
-                ).pointerInput(Unit) {
-                    detectTapGestures(
-                        onPress = {
-                            onDown()
-                            tryAwaitRelease()
-                            onUp()
-                        },
-                    )
-                },
+                ).background(
+                    brush =
+                        Brush.radialGradient(
+                            0.0f to Color.Transparent,
+                            0.6f to Color.Transparent,
+                            0.85f to if (active) AlertRed.copy(alpha = 0.7f) else Color.Transparent,
+                            1.0f to Color.Transparent,
+                        ),
+                    shape = CircleShape,
+                ).holdToTalk(onDown, onUp),
     )
 }
 
@@ -735,7 +748,6 @@ private fun RadioMainScreenPreview() {
         RadioMainScreen(
             onNavigateToLog = {},
             onNavigateToEmergency = {},
-            onNavigateToMissions = {},
             onNavigateToSettings = {},
         )
     }

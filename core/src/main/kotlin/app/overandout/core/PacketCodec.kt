@@ -58,7 +58,7 @@ object PacketCodec {
         val channel = buf.get().toInt() and 0xFF
         val ttl = buf.get().toInt() and 0xFF
         val payLen = buf.int
-        if (payLen < 0 || buf.remaining() < payLen) return null
+        if (payLen !in 0..Packet.MAX_WIRE_PAYLOAD || buf.remaining() < payLen) return null
         val payload = ByteArray(payLen).also { buf.get(it) }
         return Packet(
             id = id,

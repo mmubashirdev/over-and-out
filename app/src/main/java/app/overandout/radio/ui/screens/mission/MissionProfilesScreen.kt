@@ -33,6 +33,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import app.overandout.core.MissionPreset
 import app.overandout.radio.R
 import app.overandout.radio.ui.components.OooTopBar
 import app.overandout.radio.ui.screens.mission.components.ProfileCard
@@ -58,7 +59,6 @@ fun MissionProfilesScreen(
     viewModel: MissionProfilesViewModel = viewModel(),
 ) {
     val state by viewModel.uiState.collectAsState()
-    val selectedProfile = state.profiles.firstOrNull { it.id == state.selectedProfileId }
 
     Scaffold(
         containerColor = Background,
@@ -78,11 +78,11 @@ fun MissionProfilesScreen(
             Spacer(Modifier.height(8.dp))
 
             // ── Profile cards ─────────────────────────────────────────────
-            state.profiles.forEach { profile ->
+            MissionPreset.entries.forEach { profile ->
                 ProfileCard(
                     profile = profile,
-                    isSelected = profile.id == state.selectedProfileId,
-                    onSelect = { viewModel.selectProfile(profile.id) },
+                    isSelected = profile == state.selected,
+                    onSelect = { viewModel.selectProfile(profile) },
                 )
                 Spacer(Modifier.height(8.dp))
             }
@@ -90,13 +90,11 @@ fun MissionProfilesScreen(
             Spacer(Modifier.height(4.dp))
 
             // ── Profile Features collapsible section ──────────────────────
-            if (selectedProfile != null) {
-                ProfileFeaturesSection(
-                    features = selectedProfile.features,
-                    expanded = state.featuresExpanded,
-                    onToggle = viewModel::toggleFeaturesExpanded,
-                )
-            }
+            ProfileFeaturesSection(
+                features = state.selected.features,
+                expanded = state.featuresExpanded,
+                onToggle = viewModel::toggleFeaturesExpanded,
+            )
 
             Spacer(Modifier.height(16.dp))
 

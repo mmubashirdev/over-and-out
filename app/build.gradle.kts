@@ -33,6 +33,7 @@ android {
 
     testOptions {
         unitTests.isReturnDefaultValues = true
+        unitTests.isIncludeAndroidResources = true // Robolectric UI tests
     }
 
     lint {
@@ -77,13 +78,12 @@ dependencies {
     debugImplementation(libs.compose.ui.test.manifest)
 }
 
-// Test dependencies appended by test-suite task
-// (the above closing brace ends the original dependencies block)
-// We need to reopen — actually use a separate block which Gradle merges:
-// NOTE: Gradle merges multiple dependencies { } blocks, so this is valid.
 dependencies {
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.mockk)
     testImplementation(libs.turbine)
+    testImplementation(libs.robolectric)
+    testImplementation(platform(libs.compose.bom))
+    testImplementation(libs.compose.ui.test.junit4)
 }

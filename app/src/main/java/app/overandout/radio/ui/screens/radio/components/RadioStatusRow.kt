@@ -24,8 +24,8 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.overandout.core.SquelchLevel
 import app.overandout.radio.R
-import app.overandout.radio.ui.screens.radio.SquelchLevel
 import app.overandout.radio.ui.theme.GreenPrimary
 import app.overandout.radio.ui.theme.TextPrimary
 import app.overandout.radio.ui.theme.TextSecondary

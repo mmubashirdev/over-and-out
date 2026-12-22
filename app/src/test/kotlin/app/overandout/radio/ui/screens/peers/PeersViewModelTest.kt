@@ -3,6 +3,7 @@ package app.overandout.radio.ui.screens.peers
 import app.overandout.core.PeerInfo
 import app.overandout.radio.data.RadioForegroundService
 import app.overandout.radio.data.repository.PeerRepository
+import app.overandout.radio.ui.components.timeAgo
 import io.mockk.Runs
 import io.mockk.every
 import io.mockk.just
@@ -100,7 +101,7 @@ class PeersViewModelTest {
             assertEquals("Bravo", state.lastSeenMembers[0].callsign)
             assertFalse(state.lastSeenMembers[0].isOnline)
             assertEquals(0, state.lastSeenMembers[0].signalLevel)
-            assertTrue(state.lastSeenMembers[0].lastSeenLabel.isNotBlank())
+            assertEquals("2 min ago", timeAgo(state.lastSeenMembers[0].seenAtMs, System.currentTimeMillis()))
         }
 
     @Test

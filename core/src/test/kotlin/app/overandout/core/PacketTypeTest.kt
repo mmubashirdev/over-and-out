@@ -65,8 +65,8 @@ class PacketTypeTest {
     // ── Enum completeness ───────────────────────────────────────────────────
 
     @Test
-    fun `all 6 packet types are defined`() {
-        assertEquals(6, PacketType.entries.size)
+    fun `all 9 packet types are defined`() {
+        assertEquals(9, PacketType.entries.size)
     }
 
     @Test

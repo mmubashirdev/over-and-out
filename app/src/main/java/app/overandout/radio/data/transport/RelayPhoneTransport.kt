@@ -1,7 +1,7 @@
 package app.overandout.radio.data.transport
 
-import android.util.Log
 import app.overandout.core.Packet
+import app.overandout.core.PacketType
 import app.overandout.core.TransportChannel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -15,66 +15,41 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlin.random.Random
 
 /**
- * Relay-phone store-and-forward transport.
+ * Drops duplicates and turns this phone into a bridge between separate links,
+ * for example from a Wi-Fi Direct group to the campus Wi-Fi.
  *
- * # Role
- * Any phone running Over & Out acts as a transparent relay node.  When a
- * packet arrives on *any* transport and the phone is not the intended consumer
- * (i.e. it arrived with TTL > 1), it re-transmits the packet via all other
- * active transports after a small random jitter delay.  This stitches disjoint
- * Wi-Fi cells together:
- *
- *   Phone A (direct connect) → Phone B (relay) → Phone C (unreachable from A)
- *
- * # Deduplication
- * We track (srcId, seqNo) pairs in a bounded LRU set.  Any packet we have
- * already forwarded is silently dropped to prevent relay storms.
- *
- * # Store-and-forward for LoRa
- * When no other transport can deliver a packet (TTL exhausted over Wi-Fi),
- * the packet is queued in [store] and periodically retried via the LoRa
- * bridge transport.  Entries are evicted after [STORE_TTL_MS] (30 s).
- *
- * # Usage
- * [RelayPhoneTransport] does not open its own sockets.  Instead it sits above
- * the other transports and is wired by [TransportManager]:
- *   - [TransportManager] calls [onReceive] with every inbound packet.
- *   - [RelayPhoneTransport] decides whether to forward and emits via [relayOut].
- *   - [TransportManager] picks up [relayOut] and sends through the right transport.
+ * It opens no sockets: [TransportManager] feeds it every received packet and
+ * sends whatever appears on [relayOut]. The hop limit ([Packet.ttl]) and the
+ * duplicate check stop packets from circulating forever.
  */
 class RelayPhoneTransport {
     companion object {
-        private const val TAG = "RelayPhoneTransport"
-        private const val MAX_SEEN = 2048
-        private const val MIN_JITTER_MS = 10L
-        private const val MAX_JITTER_MS = 60L
+        private const val MAX_SEEN = 4_096
+        private const val MIN_JITTER_MS = 2L
+        private const val MAX_JITTER_MS = 12L
         private const val STORE_TTL_MS = 30_000L
         private const val RETRY_INTERVAL_MS = 5_000L
+        private const val MAX_STORED = 32
     }
 
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-
-    // Packets ready to be re-transmitted by TransportManager
-    private val _relayOut = MutableSharedFlow<Packet>(extraBufferCapacity = 256)
-    val relayOut: SharedFlow<Packet> = _relayOut.asSharedFlow()
-
-    // Set of "srcId:seqNo" strings we have already processed
-    private val seen =
-        object : LinkedHashMap<String, Long>(MAX_SEEN, 0.75f, true) {
-            override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Long>) = size > MAX_SEEN
-        }
-
-    // Store-and-forward queue for packets that could not be delivered
-    private data class StoredPacket(
+    private class StoredPacket(
         val packet: Packet,
         val storedAt: Long,
     )
 
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val _relayOut = MutableSharedFlow<Packet>(extraBufferCapacity = 256)
+    val relayOut: SharedFlow<Packet> = _relayOut.asSharedFlow()
+
+    private val seen =
+        object : LinkedHashMap<String, Unit>(MAX_SEEN, 0.75f, true) {
+            override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Unit>) = size > MAX_SEEN
+        }
     private val store = ArrayDeque<StoredPacket>()
 
-    // Whether relay is active (can be toggled from Settings)
     private val _relayEnabled = MutableStateFlow(true)
     val relayEnabled: StateFlow<Boolean> = _relayEnabled.asStateFlow()
 
@@ -86,82 +61,48 @@ class RelayPhoneTransport {
         _relayEnabled.value = enabled
     }
 
-    /**
-     * Called by [TransportManager] for every packet received on any transport.
-     *
-     * @return `true` when the packet is first-seen and should be delivered to
-     *         the app layer; `false` for duplicates that must be dropped.
-     *         First-seen packets are also scheduled for relay (ttl > 1) or
-     *         queued for LoRa retry (ttl <= 1) as appropriate.
-     */
+    /** @return true the first time a packet is seen; false for copies, which must be dropped. */
     fun onReceive(packet: Packet): Boolean {
-        val key = "${packet.srcId}:${packet.seqNo}"
+        val key = "${packet.srcId}:${packet.seqNo}:${packet.id}"
         synchronized(seen) {
-            if (seen.containsKey(key)) return false
-            seen[key] = System.currentTimeMillis()
+            if (seen.put(key, Unit) != null) return false
         }
-        if (packet.ttl <= 1) {
-            Log.d(TAG, "TTL exhausted for ${packet.id}, storing for LoRa retry")
-            enqueue(packet)
-            return true
-        }
-        if (_relayEnabled.value) {
+        if (!_relayEnabled.value) return true
+        if (packet.ttl > 1) {
             val forwarded =
                 packet.copy(
                     ttl = packet.ttl - 1,
                     transport = TransportChannel.RELAY_PHONE,
+                    ingress = packet.transport,
                 )
             scope.launch {
-                val jitter = (MIN_JITTER_MS..MAX_JITTER_MS).random()
-                delay(jitter)
+                delay(Random.nextLong(MIN_JITTER_MS, MAX_JITTER_MS))
                 _relayOut.emit(forwarded)
-                Log.d(TAG, "Relayed ${forwarded.id} ttl=${forwarded.ttl} via ${forwarded.transport}")
             }
+        } else if (packet.type == PacketType.EMERGENCY) {
+            enqueue(packet) // worth another try later; stale voice is not
         }
         return true
     }
 
-    /**
-     * Store a packet that could not be forwarded due to TTL exhaustion or
-     * transport unavailability, for later retry via LoRa.
-     */
+    /** Keeps a packet for one later attempt. */
     fun enqueue(packet: Packet) {
         synchronized(store) {
+            if (store.size >= MAX_STORED) store.removeFirst()
             store.addLast(StoredPacket(packet, System.currentTimeMillis()))
         }
     }
 
-    /**
-     * Drains the store: re-emits queued packets as RELAY type every
-     * [RETRY_INTERVAL_MS] ms, evicting entries older than [STORE_TTL_MS].
-     */
     private suspend fun retryLoop() {
         while (true) {
             delay(RETRY_INTERVAL_MS)
             val now = System.currentTimeMillis()
-            synchronized(store) {
-                val iter = store.iterator()
-                while (iter.hasNext()) {
-                    val entry = iter.next()
-                    if (now - entry.storedAt > STORE_TTL_MS) {
-                        iter.remove()
-                    } else {
-                        // Keep the original packet type — receivers must still
-                        // see AUDIO/PING/etc., not a RELAY envelope they can't use.
-                        val retry =
-                            entry.packet.copy(
-                                ttl = Packet.DEFAULT_TTL,
-                                transport = TransportChannel.RELAY_PHONE,
-                            )
-                        _relayOut.tryEmit(retry)
-                        iter.remove()
-                    }
-                }
+            val due = synchronized(store) { store.toList().also { store.clear() } }
+            due.filter { now - it.storedAt <= STORE_TTL_MS }.forEach {
+                _relayOut.emit(it.packet.copy(ttl = Packet.DEFAULT_TTL, transport = TransportChannel.RELAY_PHONE))
             }
         }
     }
 
     fun destroy() = scope.cancel()
 }
-
-private fun ClosedRange<Long>.random(): Long = start + (Math.random() * (endInclusive - start)).toLong()

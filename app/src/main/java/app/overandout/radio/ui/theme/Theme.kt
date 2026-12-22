@@ -1,11 +1,13 @@
 package app.overandout.radio.ui.theme
 
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
+import app.overandout.core.AppTheme
 
-private val TacticalDarkColorScheme =
+private fun currentColorScheme(): ColorScheme =
     darkColorScheme(
         primary = GreenPrimary,
         onPrimary = Black,
@@ -30,10 +32,14 @@ private val TacticalDarkColorScheme =
     )
 
 @Composable
-fun OverAndOutTheme(content: @Composable () -> Unit) {
+fun OverAndOutTheme(
+    theme: AppTheme = AppTheme.TACTICAL_DARK,
+    content: @Composable () -> Unit,
+) {
+    selectPalette(theme)
     MaterialTheme(
-        colorScheme = TacticalDarkColorScheme,
-        typography = OverAndOutTypography,
+        colorScheme = currentColorScheme(),
+        typography = overAndOutTypography(),
         content = content,
     )
 }

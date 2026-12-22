@@ -27,11 +27,10 @@ import org.junit.Test
  */
 class PeerRepositoryTest {
     private val transport = mockk<TransportManager>()
-    private val sessionLog = SessionLogRepository()
     private val peersFlow = MutableStateFlow<List<PeerInfo>>(emptyList())
     private val repos = mutableListOf<PeerRepository>()
 
-    private fun repo(deviceId: String = "DEV12345"): PeerRepository = PeerRepository(transport, sessionLog, deviceId).also { repos += it }
+    private fun repo(deviceId: String = "DEV12345"): PeerRepository = PeerRepository(transport, deviceId).also { repos += it }
 
     @Before
     fun setUp() {

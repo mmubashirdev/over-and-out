@@ -21,7 +21,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import app.overandout.radio.ui.screens.mission.MissionProfile
+import app.overandout.core.MissionPreset
 import app.overandout.radio.ui.theme.GreenPrimary
 import app.overandout.radio.ui.theme.SurfacePanel
 import app.overandout.radio.ui.theme.SurfaceRaised
@@ -36,7 +36,7 @@ import app.overandout.radio.ui.theme.TextSecondary
  */
 @Composable
 fun ProfileCard(
-    profile: MissionProfile,
+    profile: MissionPreset,
     isSelected: Boolean,
     onSelect: () -> Unit,
     modifier: Modifier = Modifier,
@@ -55,14 +55,14 @@ fun ProfileCard(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         // Avatar placeholder
-        ProfileAvatar(name = profile.name, isSelected = isSelected)
+        ProfileAvatar(name = profile.title, isSelected = isSelected)
 
         Spacer(Modifier.width(14.dp))
 
         // Name + description
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = profile.name,
+                text = profile.title,
                 fontWeight = FontWeight.SemiBold,
                 fontSize = 15.sp,
                 color = if (isSelected) GreenPrimary else TextPrimary,

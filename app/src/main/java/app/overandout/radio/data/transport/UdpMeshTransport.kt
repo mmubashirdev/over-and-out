@@ -5,12 +5,14 @@ import android.net.wifi.WifiManager
 import android.util.Log
 import app.overandout.core.Packet
 import app.overandout.core.PacketCodec
-import app.overandout.core.PeerInfo
 import app.overandout.core.TransportChannel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -18,310 +20,204 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import java.io.IOException
 import java.net.DatagramPacket
+import java.net.DatagramSocket
+import java.net.Inet4Address
 import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.net.MulticastSocket
 import java.net.NetworkInterface
-import java.net.SocketException
+import java.util.concurrent.ConcurrentHashMap
 
 /**
- * UDP mesh transport.
+ * Voice over the local network: a shared Wi-Fi, or one phone's hotspot.
  *
- * # University router problem
- * Most university/enterprise Wi-Fi deployments enable "AP (client) isolation" —
- * the access point drops direct unicast/broadcast frames between clients on the
- * same SSID.  To route around this we use two complementary approaches:
+ * Routers and hotspots differ in what they pass on, so every packet goes out
+ * three ways: multicast, subnet broadcast, and directly to each phone already
+ * heard from. Receivers drop the copies ([RelayPhoneTransport.onReceive]).
  *
- * 1. **Multicast group 239.255.255.250:5353** — this address mimics mDNS and
- *    many routers pass it through; we bind a [MulticastSocket] to this group.
- *
- * 2. **Hop-count relay** — every device that receives a packet with TTL > 1
- *    re-emits it after decrementing TTL.  So even if the router blocks a direct
- *    path, a third device that happens to have a routed path in between will
- *    relay the packet within [RELAY_DELAY_MS] ms.  This tolerates 4 hops
- *    (Packet.DEFAULT_TTL = 4).
- *
- * 3. **Directed broadcast fallback** — if multicast fails we also send to the
- *    subnet's broadcast address (e.g. 192.168.1.255) which some routers still
- *    forward to all clients.
- *
- * # Range extension
- * On Android 10+ we request the highest Wi-Fi transmit power via
- * [WifiManager.setWifiEnabled] and by locking multicast (prevents driver
- * power-save from dropping packets).  Hardware TX power is ultimately fixed
- * by the RF driver and regulatory domain; we work at the software level.
+ * All local interfaces are used, because a phone that hosts a hotspot reaches
+ * its guests through a different interface than its own Wi-Fi. Mobile data is
+ * never used: those interfaces have no broadcast address.
  */
 class UdpMeshTransport(
-    private val context: Context,
+    context: Context,
+    private val localDeviceId: String,
 ) {
     companion object {
         private const val TAG = "UdpMeshTransport"
-
-        // Multicast group — 239.255.0.0/16 is "site-local" administratively scoped
-        // multicast; most managed switches forward it within a building.
         const val MULTICAST_GROUP = "239.255.37.42"
-        const val MULTICAST_PORT = 5353 // piggybacks on mDNS port pass-through
-
-        // Fallback broadcast port (we try both)
-        const val BROADCAST_PORT = 5354
-
-        const val MAX_DATAGRAM = 1500 // safe UDP payload under typical MTU
-        const val RELAY_DELAY_MS = 20L // ms to wait before forwarding a relayed pkt
+        const val PORT = 45_454
+        private const val MAX_DATAGRAM = 2_048
+        private const val OUTBOX_PACKETS = 64
+        private const val NETWORK_CHECK_MS = 2_000L
+        private const val PEER_ADDRESS_TTL_MS = 60_000L
+        private const val MAX_PEER_ADDRESSES = 32
+        private const val INVALID_RSSI = -127
+        private val IGNORED_INTERFACES = listOf("rmnet", "ccmni", "tun", "ppp", "dummy", "pdp")
     }
 
+    private class LocalNet(
+        val iface: NetworkInterface,
+        val address: InetAddress,
+        val broadcast: InetAddress,
+    ) {
+        val key = "${iface.name}/${address.hostAddress}"
+    }
+
+    private class PeerAddress(
+        val address: InetAddress,
+        val seenAtMs: Long,
+    )
+
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-
-    private val _peers = MutableStateFlow<List<PeerInfo>>(emptyList())
-    val peers: StateFlow<List<PeerInfo>> = _peers.asStateFlow()
-
-    private val _inbound = MutableSharedFlow<Packet>(extraBufferCapacity = 128)
+    private val _inbound = MutableSharedFlow<Packet>(extraBufferCapacity = 256, onBufferOverflow = BufferOverflow.DROP_OLDEST)
     val inbound: SharedFlow<Packet> = _inbound.asSharedFlow()
 
-    // Track already-seen packet IDs to avoid re-forwarding our own relayed copies
-    private val seenIds = LinkedHashMap<String, Long>(512, 0.75f, true)
+    private val _ready = MutableStateFlow(false)
 
-    private val wifiManager =
-        context.applicationContext
-            .getSystemService(Context.WIFI_SERVICE) as WifiManager
-    private val multicastLock: WifiManager.MulticastLock =
-        wifiManager.createMulticastLock("OooUdpMesh").apply { setReferenceCounted(true) }
+    /** True while a socket is open on at least one local network. */
+    val ready: StateFlow<Boolean> = _ready.asStateFlow()
 
-    private var multicastSocket: MulticastSocket? = null
-    private var broadcastSocket: java.net.DatagramSocket? = null
+    private val outbox = Channel<ByteArray>(OUTBOX_PACKETS, BufferOverflow.DROP_OLDEST)
+    private val peerAddresses = ConcurrentHashMap<String, PeerAddress>()
+    private val group: InetAddress = InetAddress.getByName(MULTICAST_GROUP)
+
+    private val wifiManager = context.applicationContext.getSystemService(Context.WIFI_SERVICE) as? WifiManager
+    private val multicastLock = wifiManager?.createMulticastLock("OooUdpMesh")?.apply { setReferenceCounted(false) }
+
+    @Volatile private var socket: MulticastSocket? = null
+
+    @Volatile private var nets: List<LocalNet> = emptyList()
+
+    @Volatile private var linkRssi: Int? = null
 
     fun start() {
-        multicastLock.acquire()
-        // Create both sockets eagerly before launching the listener coroutines.
-        // This eliminates the race where send() is called before listenMulticast()
-        // has had a chance to assign multicastSocket / broadcastSocket.
-        openSockets()
-        scope.launch { listenMulticast() }
-        scope.launch { listenBroadcast() }
+        runCatching { multicastLock?.acquire() }
+        scope.launch { networkLoop() }
+        scope.launch { for (bytes in outbox) transmit(bytes) }
     }
 
     fun stop() {
         scope.cancel()
-        runCatching {
-            multicastSocket?.leaveGroup(
-                InetSocketAddress(InetAddress.getByName(MULTICAST_GROUP), MULTICAST_PORT),
-                getWifiNetworkInterface(),
-            )
-        }
-        runCatching { multicastSocket?.close() }
-        runCatching { broadcastSocket?.close() }
-        multicastSocket = null
-        broadcastSocket = null
-        if (multicastLock.isHeld) multicastLock.release()
-    }
-
-    /**
-     * Opens the multicast and broadcast sockets so they are ready before any
-     * send() call arrives. Called synchronously from start().
-     */
-    private fun openSockets() {
-        try {
-            val group = InetAddress.getByName(MULTICAST_GROUP)
-            val wifiIface = getWifiNetworkInterface()
-            val sock = MulticastSocket(MULTICAST_PORT).also { multicastSocket = it }
-            sock.reuseAddress = true
-            sock.timeToLive = Packet.DEFAULT_TTL
-            sock.loopbackMode = true // disable loopback: suppress receiving our own multicasts
-            if (wifiIface != null) {
-                // Bind the join to the Wi-Fi interface so the kernel doesn't
-                // route multicast packets over mobile data or loopback.
-                sock.joinGroup(InetSocketAddress(group, MULTICAST_PORT), wifiIface)
-            } else {
-                sock.joinGroup(group)
-            }
-            Log.d(TAG, "Multicast socket ready on $MULTICAST_GROUP:$MULTICAST_PORT iface=${wifiIface?.name ?: "default"}")
-        } catch (e: Exception) {
-            Log.e(TAG, "Failed to open multicast socket: ${e.message}", e)
-        }
-
-        try {
-            broadcastSocket =
-                java.net.DatagramSocket(null).apply {
-                    reuseAddress = true
-                    broadcast = true
-                    bind(InetSocketAddress(BROADCAST_PORT))
-                }
-            Log.d(TAG, "Broadcast socket ready on port $BROADCAST_PORT")
-        } catch (e: Exception) {
-            Log.e(TAG, "Failed to open broadcast socket: ${e.message}", e)
-        }
+        outbox.close()
+        socket?.close()
+        socket = null
+        _ready.value = false
+        if (multicastLock?.isHeld == true) multicastLock.release()
     }
 
     fun send(packet: Packet) {
-        val bytes = PacketCodec.encode(packet)
-        scope.launch {
-            sendMulticast(bytes)
-            sendBroadcast(bytes)
+        outbox.trySend(PacketCodec.encode(packet))
+    }
+
+    /** Reopens the socket whenever the phone joins, leaves or changes network. */
+    private suspend fun networkLoop() {
+        while (true) {
+            linkRssi = wifiRssi()
+            val current = localNets()
+            val changed = current.map { it.key } != nets.map { it.key }
+            if (changed || (current.isNotEmpty() && socket?.isClosed != false)) reopen(current)
+            delay(NETWORK_CHECK_MS)
         }
     }
 
-    // ── Multicast listener ──────────────────────────────────────────────────
-
-    private fun listenMulticast() {
-        val sock = multicastSocket ?: return
+    private fun reopen(current: List<LocalNet>) {
+        socket?.close()
+        socket = null
+        peerAddresses.clear()
+        nets = current
+        _ready.value = false
+        if (current.isEmpty()) return
         try {
-            val buf = ByteArray(MAX_DATAGRAM)
-            val dgram = DatagramPacket(buf, buf.size)
-            Log.d(TAG, "Multicast listening on $MULTICAST_GROUP:$MULTICAST_PORT")
-            while (!sock.isClosed) {
-                sock.receive(dgram)
-                handleDatagram(dgram, TransportChannel.UDP_MESH)
+            val opened = MulticastSocket(null as java.net.SocketAddress?)
+            opened.reuseAddress = true
+            opened.broadcast = true
+            opened.bind(InetSocketAddress(PORT))
+            opened.timeToLive = Packet.DEFAULT_TTL
+            current.forEach { net ->
+                runCatching { opened.joinGroup(InetSocketAddress(group, PORT), net.iface) }
+                    .onFailure { Log.w(TAG, "No multicast on ${net.key}: ${it.message}") }
             }
-        } catch (e: SocketException) {
-            if (e.message?.contains("closed") == false) {
-                Log.w(TAG, "Multicast socket error: ${e.message}")
-            }
-        } catch (e: Exception) {
-            Log.e(TAG, "Multicast listener died: ${e.message}", e)
+            socket = opened
+            _ready.value = true
+            Log.i(TAG, "Listening on ${current.joinToString { it.key }}")
+            scope.launch { listen(opened) }
+        } catch (e: IOException) {
+            Log.w(TAG, "Could not open the radio socket: ${e.message}")
         }
     }
 
-    // ── Broadcast listener ──────────────────────────────────────────────────
-
-    private fun listenBroadcast() {
-        val sock = broadcastSocket ?: return
-        try {
-            val buf = ByteArray(MAX_DATAGRAM)
-            val dgram = DatagramPacket(buf, buf.size)
-            Log.d(TAG, "Broadcast listening on port $BROADCAST_PORT")
-            while (!sock.isClosed) {
-                sock.receive(dgram)
-                handleDatagram(dgram, TransportChannel.UDP_MESH)
+    private fun listen(source: DatagramSocket) {
+        val datagram = DatagramPacket(ByteArray(MAX_DATAGRAM), MAX_DATAGRAM)
+        while (!source.isClosed) {
+            try {
+                datagram.length = MAX_DATAGRAM
+                source.receive(datagram)
+                handle(datagram)
+            } catch (e: IOException) {
+                if (!source.isClosed) {
+                    Log.w(TAG, "Receive failed, reopening: ${e.message}")
+                    source.close() // networkLoop() opens a fresh one
+                }
             }
-        } catch (e: SocketException) {
-            if (e.message?.contains("closed") == false) {
-                Log.w(TAG, "Broadcast socket error: ${e.message}")
-            }
-        } catch (e: Exception) {
-            Log.e(TAG, "Broadcast listener died: ${e.message}", e)
         }
     }
 
-    // ── Packet handling and relay ──────────────────────────────────────────
+    private fun handle(datagram: DatagramPacket) {
+        val packet = PacketCodec.decode(datagram.data.copyOf(datagram.length)) ?: return
+        if (packet.srcId == localDeviceId) return
+        val heardDirectly = packet.ttl == Packet.DEFAULT_TTL
+        if (heardDirectly && (peerAddresses.size < MAX_PEER_ADDRESSES || peerAddresses.containsKey(packet.srcId))) {
+            peerAddresses[packet.srcId] = PeerAddress(datagram.address, System.currentTimeMillis())
+        }
+        _inbound.tryEmit(packet.copy(transport = TransportChannel.UDP_MESH, rssi = linkRssi))
+    }
 
-    private fun handleDatagram(
-        dgram: DatagramPacket,
-        via: TransportChannel,
+    private fun transmit(bytes: ByteArray) {
+        val out = socket ?: return
+        nets.forEach { net ->
+            attempt("multicast") {
+                out.networkInterface = net.iface
+                out.send(DatagramPacket(bytes, bytes.size, group, PORT))
+            }
+            attempt("broadcast") { out.send(DatagramPacket(bytes, bytes.size, net.broadcast, PORT)) }
+        }
+        val now = System.currentTimeMillis()
+        peerAddresses.values.removeAll { now - it.seenAtMs > PEER_ADDRESS_TTL_MS }
+        peerAddresses.values.map { it.address }.distinct().forEach { address ->
+            attempt("unicast") { out.send(DatagramPacket(bytes, bytes.size, address, PORT)) }
+        }
+    }
+
+    private inline fun attempt(
+        label: String,
+        block: () -> Unit,
     ) {
-        val bytes = dgram.data.copyOf(dgram.length)
-        val pkt = PacketCodec.decode(bytes) ?: return
-        val key = "${pkt.srcId}:${pkt.seqNo}"
-
-        synchronized(seenIds) {
-            if (seenIds.containsKey(key)) return // duplicate — drop
-            seenIds[key] = System.currentTimeMillis()
-            if (seenIds.size > 512) seenIds.entries.firstOrNull()?.let { seenIds.remove(it.key) }
-        }
-
-        val senderIp = dgram.address.hostAddress ?: "unknown"
-        val received =
-            pkt.copy(
-                transport = via,
-                rssi = estimateRssi(), // platform RSSI fallback
-            )
-        _inbound.tryEmit(received)
-        updatePeer(received, senderIp)
-
-        // ── Relay: re-transmit with TTL-1 if we can still forward ───────────
-        if (pkt.ttl > 1) {
-            scope.launch {
-                kotlinx.coroutines.delay(RELAY_DELAY_MS) // small jitter avoids collision
-                val relayed = pkt.copy(ttl = pkt.ttl - 1)
-                val encoded = PacketCodec.encode(relayed)
-                sendMulticast(encoded)
-                sendBroadcast(encoded)
-            }
+        try {
+            block()
+        } catch (e: IOException) {
+            Log.d(TAG, "$label send failed: ${e.message}")
         }
     }
 
-    // ── Send helpers ──────────────────────────────────────────────────────
-
-    private fun sendMulticast(bytes: ByteArray) {
-        try {
-            val sock = multicastSocket ?: return
-            val group = InetAddress.getByName(MULTICAST_GROUP)
-            val dgram = DatagramPacket(bytes, bytes.size, group, MULTICAST_PORT)
-            sock.send(dgram)
-        } catch (e: Exception) {
-            Log.w(TAG, "Multicast send failed: ${e.message}")
-        }
-    }
-
-    private fun sendBroadcast(bytes: ByteArray) {
-        try {
-            val sock = broadcastSocket ?: return
-            val broadcast = getBroadcastAddress() ?: InetAddress.getByName("255.255.255.255")
-            val dgram = DatagramPacket(bytes, bytes.size, broadcast, BROADCAST_PORT)
-            sock.send(dgram)
-        } catch (e: Exception) {
-            Log.w(TAG, "Broadcast send failed: ${e.message}")
-        }
-    }
-
-    // ── Utilities ─────────────────────────────────────────────────────────
-
-    /**
-     * Returns the IPv4 directed broadcast address for the first active Wi-Fi
-     * network interface (e.g. 192.168.1.255 for a /24 network).
-     */
-    private fun getBroadcastAddress(): InetAddress? =
-        try {
-            getWifiNetworkInterface()
-                ?.interfaceAddresses
-                ?.firstOrNull { it.address is java.net.Inet4Address }
-                ?.broadcast
-        } catch (e: Exception) {
-            null
-        }
-
-    /**
-     * Returns the [NetworkInterface] for the active Wi-Fi connection (wlan0 or
-     * similar). Multicast and broadcast are bound to this interface so they
-     * travel over Wi-Fi rather than mobile data or loopback.
-     */
-    private fun getWifiNetworkInterface(): NetworkInterface? =
-        try {
+    private fun localNets(): List<LocalNet> =
+        runCatching {
             NetworkInterface
                 .getNetworkInterfaces()
-                ?.asSequence()
-                ?.filter { iface ->
-                    iface.isUp &&
-                        !iface.isLoopback &&
-                        iface.supportsMulticast() &&
-                        iface.interfaceAddresses.any { it.address is java.net.Inet4Address }
-                }?.firstOrNull()
-        } catch (e: Exception) {
-            null
-        }
+                .asSequence()
+                .filter { it.isUp && !it.isLoopback && IGNORED_INTERFACES.none(it.name::startsWith) }
+                .flatMap { iface ->
+                    iface.interfaceAddresses
+                        .asSequence()
+                        .filter { it.address is Inet4Address && it.broadcast != null }
+                        .map { LocalNet(iface, it.address, it.broadcast) }
+                }.sortedBy { it.key }
+                .toList()
+        }.getOrDefault(emptyList())
 
-    /** Reads the current RSSI from WifiManager. Returns null if not on Wi-Fi. */
-    private fun estimateRssi(): Int? {
-        val info = wifiManager.connectionInfo ?: return null
-        return if (info.rssi == -127) null else info.rssi
-    }
-
-    private fun updatePeer(
-        pkt: Packet,
-        senderIp: String,
-    ) {
-        val current = _peers.value.toMutableList()
-        val idx = current.indexOfFirst { it.peerId == pkt.srcId }
-        val updated =
-            PeerInfo(
-                peerId = pkt.srcId,
-                callsign = pkt.srcId, // real callsign resolved later
-                transport = pkt.transport,
-                rssi = pkt.rssi,
-                seenAtMs = System.currentTimeMillis(),
-                channel = pkt.channel,
-                isOnline = true,
-            )
-        if (idx >= 0) current[idx] = updated else current.add(updated)
-        _peers.value = current
-    }
+    /** Strength of this phone's own Wi-Fi link; Android offers no per-sender figure here. */
+    @Suppress("DEPRECATION")
+    private fun wifiRssi(): Int? = runCatching { wifiManager?.connectionInfo?.rssi }.getOrNull()?.takeIf { it > INVALID_RSSI && it < 0 }
 }

@@ -34,10 +34,8 @@ import org.junit.Test
  * real data rather than hardcoded defaults.
  */
 class PeerDiscoveryIntegrationTest {
-
     private val transportPeers = MutableStateFlow<List<PeerInfo>>(emptyList())
     private val transport = mockk<TransportManager>()
-    private val sessionLog = SessionLogRepository()
     private val repos = mutableListOf<PeerRepository>()
 
     @Before
@@ -51,10 +49,13 @@ class PeerDiscoveryIntegrationTest {
         repos.forEach { it.destroy() }
     }
 
-    private fun repo(deviceId: String = "SELF0001"): PeerRepository =
-        PeerRepository(transport, sessionLog, deviceId).also { repos += it }
+    private fun repo(deviceId: String = "SELF0001"): PeerRepository = PeerRepository(transport, deviceId).also { repos += it }
 
-    private fun onlinePeer(peerId: String, channel: Int = 1, rssi: Int = -60) = PeerInfo(
+    private fun onlinePeer(
+        peerId: String,
+        channel: Int = 1,
+        rssi: Int = -60,
+    ) = PeerInfo(
         peerId = peerId,
         callsign = peerId,
         transport = TransportChannel.UDP_MESH,
@@ -64,7 +65,10 @@ class PeerDiscoveryIntegrationTest {
         isOnline = true,
     )
 
-    private fun stalePeer(peerId: String, secondsAgo: Long = 60) = PeerInfo(
+    private fun stalePeer(
+        peerId: String,
+        secondsAgo: Long = 60,
+    ) = PeerInfo(
         peerId = peerId,
         callsign = peerId,
         transport = TransportChannel.UDP_MESH,
@@ -82,9 +86,10 @@ class PeerDiscoveryIntegrationTest {
     fun `peers list starts with only the self entry when transport has no peers`() =
         runBlocking {
             val repository = repo("SELF0001")
-            val list = withTimeout(3_000) {
-                repository.peers.first { it.isNotEmpty() }
-            }
+            val list =
+                withTimeout(3_000) {
+                    repository.peers.first { it.isNotEmpty() }
+                }
             assertEquals(1, list.size)
             assertEquals("SELF0001", list[0].peerId)
             assertEquals("You", list[0].callsign)
@@ -98,9 +103,10 @@ class PeerDiscoveryIntegrationTest {
             // Simulate Phone B's PING arriving and updating the transport peer list
             transportPeers.value = listOf(onlinePeer("PHONEB01", channel = 1, rssi = -55))
 
-            val list = withTimeout(3_000) {
-                repository.peers.first { it.size >= 2 }
-            }
+            val list =
+                withTimeout(3_000) {
+                    repository.peers.first { it.size >= 2 }
+                }
 
             val peerIds = list.map { it.peerId }.toSet()
             assertTrue("Self entry must be present", "SELF0001" in peerIds)
@@ -117,9 +123,10 @@ class PeerDiscoveryIntegrationTest {
             val repository = repo("SELF0001")
             transportPeers.value = listOf(onlinePeer("PHONEB01"))
 
-            val list = withTimeout(3_000) {
-                repository.peers.first { it.size >= 2 }
-            }
+            val list =
+                withTimeout(3_000) {
+                    repository.peers.first { it.size >= 2 }
+                }
 
             // isConnected on the radio LCD = online peers > 1 (self + at least one other)
             val onlineCount = list.count { it.isOnline }
@@ -131,18 +138,21 @@ class PeerDiscoveryIntegrationTest {
         runBlocking {
             val repository = repo("SELF0001")
             // Simulate our own looped-back PING reaching us
-            transportPeers.value = listOf(
-                onlinePeer("SELF0001"),   // own echo — must be filtered
-                onlinePeer("PHONEB01"),
-            )
+            transportPeers.value =
+                listOf(
+                    onlinePeer("SELF0001"), // own echo — must be filtered
+                    onlinePeer("PHONEB01"),
+                )
 
-            val list = withTimeout(3_000) {
-                repository.peers.first { it.size >= 2 }
-            }
+            val list =
+                withTimeout(3_000) {
+                    repository.peers.first { it.size >= 2 }
+                }
 
             assertEquals(
                 "SELF0001 must appear exactly once (the synthetic You entry)",
-                1, list.count { it.peerId == "SELF0001" },
+                1,
+                list.count { it.peerId == "SELF0001" },
             )
             assertEquals("You", list.first { it.peerId == "SELF0001" }.callsign)
         }
@@ -154,9 +164,10 @@ class PeerDiscoveryIntegrationTest {
             // Peer last seen 60 s ago — beyond the 30 s TIMEOUT_MS threshold
             transportPeers.value = listOf(stalePeer("PHONEB01", secondsAgo = 60))
 
-            val list = withTimeout(3_000) {
-                repository.peers.first { it.isNotEmpty() }
-            }
+            val list =
+                withTimeout(3_000) {
+                    repository.peers.first { it.isNotEmpty() }
+                }
 
             val phoneB = list.firstOrNull { it.peerId == "PHONEB01" }
             // The stale peer may or may not be in the list depending on whether
@@ -170,15 +181,17 @@ class PeerDiscoveryIntegrationTest {
     fun `multiple peers from different transports all appear`() =
         runBlocking {
             val repository = repo("SELF0001")
-            transportPeers.value = listOf(
-                onlinePeer("PHONEB01").copy(transport = TransportChannel.UDP_MESH),
-                onlinePeer("PHONEC01").copy(transport = TransportChannel.WIFI_DIRECT),
-                onlinePeer("PHONED01").copy(transport = TransportChannel.RELAY_PHONE),
-            )
+            transportPeers.value =
+                listOf(
+                    onlinePeer("PHONEB01").copy(transport = TransportChannel.UDP_MESH),
+                    onlinePeer("PHONEC01").copy(transport = TransportChannel.WIFI_DIRECT),
+                    onlinePeer("PHONED01").copy(transport = TransportChannel.RELAY_PHONE),
+                )
 
-            val list = withTimeout(3_000) {
-                repository.peers.first { it.size >= 4 }
-            }
+            val list =
+                withTimeout(3_000) {
+                    repository.peers.first { it.size >= 4 }
+                }
 
             val peerIds = list.map { it.peerId }.toSet()
             assertTrue("PHONEB01" in peerIds)
@@ -197,13 +210,15 @@ class PeerDiscoveryIntegrationTest {
             withTimeout(3_000) { repository.peers.first { it.size >= 2 } }
 
             // Second phone comes online
-            transportPeers.value = listOf(
-                onlinePeer("PHONEB01"),
-                onlinePeer("PHONEC01"),
-            )
-            val list = withTimeout(3_000) {
-                repository.peers.first { it.size >= 3 }
-            }
+            transportPeers.value =
+                listOf(
+                    onlinePeer("PHONEB01"),
+                    onlinePeer("PHONEC01"),
+                )
+            val list =
+                withTimeout(3_000) {
+                    repository.peers.first { it.size >= 3 }
+                }
 
             assertEquals(3, list.size) // You + B + C
         }
@@ -214,9 +229,10 @@ class PeerDiscoveryIntegrationTest {
             val repository = repo("SELF0001")
             transportPeers.value = listOf(onlinePeer("PHONEB01", channel = 7))
 
-            val list = withTimeout(3_000) {
-                repository.peers.first { it.size >= 2 }
-            }
+            val list =
+                withTimeout(3_000) {
+                    repository.peers.first { it.size >= 2 }
+                }
 
             val phoneB = list.first { it.peerId == "PHONEB01" }
             assertEquals(7, phoneB.channel)

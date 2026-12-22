@@ -19,6 +19,7 @@ package app.overandout.core
  * @param payload    Raw payload bytes (PCM audio frame or control bytes)
  * @param transport  Which transport delivered this packet (populated on receive)
  * @param rssi       Received signal strength in dBm (or null if not available)
+ * @param ingress    For relayed copies: the transport the original arrived on
  * @param timestampMs Wall-clock milliseconds when the packet was created
  */
 data class Packet(
@@ -32,10 +33,12 @@ data class Packet(
     val transport: TransportChannel = TransportChannel.NONE,
     val rssi: Int? = null,
     val timestampMs: Long = System.currentTimeMillis(),
+    val ingress: TransportChannel = TransportChannel.NONE,
 ) {
     companion object {
         const val DEFAULT_TTL = 4 // max 4 hops across relays
-        const val MAX_PAYLOAD_BYTES = 480 // 20 ms of 16kHz 16-bit mono PCM
+        const val MAX_PAYLOAD_BYTES = 640 // 20 ms of 16 kHz 16-bit mono PCM
+        const val MAX_WIRE_PAYLOAD = 1_400 // hard cap accepted from the network
         const val MAGIC: Short = 0x4F4F // "OO" for Over & Out
         const val VERSION: Byte = 1
     }

@@ -1,170 +1,73 @@
 # Architecture
 
-## Module structure
+## Modules
+
+- `:core` is pure Kotlin/JVM: packets, peers, the talk-button state machine, the receiver, room encryption and settings. It must not import Android APIs, so it is tested without a phone.
+- `:app` depends on `:core` and holds everything that touches Android: microphone, speaker, network links, storage and the Compose UI.
+
+## Overview
+
+`RadioForegroundService` owns the radio. It keeps running when the screen is off. `MainActivity` starts it, binds to it, and attaches it to every ViewModel. ViewModels read its state flows and call its methods; screens only talk to their ViewModel.
 
 ```
-:app    — Android application (Jetpack Compose UI, ViewModels, navigation)
-:core   — Pure Kotlin/JVM module (no Android APIs; intended for domain logic)
+Screens ── ViewModels ── RadioForegroundService
+                           ├── AudioPipeline         microphone, speaker, talk button
+                           │     ├── PttStateMachine   (core)
+                           │     ├── RadioReceiver     (core) jitter buffer, squelch, scan, tones
+                           │     └── RoomCipher        (core)
+                           ├── TransportManager      all network links as one stream
+                           │     ├── UdpMeshTransport      shared Wi-Fi or hotspot
+                           │     ├── WifiDirectTransport   optional, off by default
+                           │     ├── WifiAwareTransport    Android 10+ with hardware support
+                           │     ├── LoRaBridgeTransport   paired Bluetooth bridge
+                           │     ├── RelayPhoneTransport   removes copies, passes packets on
+                           │     └── PeerTable (core)      who has been heard
+                           ├── PeerRepository        heartbeat and presence
+                           ├── SessionLogRepository  Room database
+                           ├── SettingsRepository    DataStore
+                           └── BatteryMonitor, LocationTracker, Haptics
 ```
 
-`:app` does not yet depend on `:core`. The `:core` module has no implementation source files yet.  
-The planned boundary: Android-specific UI and platform integration stay in `:app`; reusable domain logic (channel management, packet encoding, session state machines) will live in `:core` without importing Android APIs.
+There is no dependency-injection framework: the service creates its parts itself.
 
----
+## How voice travels
 
-## UI layer structure (`:app`)
+1. Holding the talk button starts `AudioPipeline.startTransmit()`. It refuses when the channel is busy, a phone call is active, or the microphone is not allowed, and shows why.
+2. A `START` packet goes out, then one `AUDIO` packet every 20 ms: 640 bytes of 16 kHz, 16-bit mono PCM. In a locked room the payload is encrypted.
+3. `TransportManager` sends each packet on every link that is up. UDP sends it as multicast, as broadcast, and directly to each known phone, because routers differ in what they pass on.
+4. The receiving phone drops duplicates, updates its peer list, and passes voice for its channel to `RadioReceiver`.
+5. The jitter buffer puts packets in order and hides small gaps. The playout thread takes a frame every 20 ms.
+6. `END` is sent three times so that a lost packet does not leave the channel open. The log then gets one entry for the whole transmission.
 
-```
-app.overandout.radio
-├── MainActivity                   Single-activity host; calls setContent { OverAndOutTheme { AppScaffold() } }
-│
-└── ui/
-    ├── theme/
-    │   ├── Color.kt               Full tactical dark palette
-    │   ├── Type.kt                OverAndOutTypography (Material 3 TextStyles)
-    │   └── Theme.kt               OverAndOutTheme / darkColorScheme
-    │
-    ├── navigation/
-    │   ├── Screen.kt              Sealed class with 8 route destinations
-    │   ├── OverAndOutNavHost.kt   NavHost wiring all 8 screens
-    │   └── AppScaffold.kt         Bottom nav bar (4 root tabs) + scaffold
-    │
-    ├── components/                Shared composables used across screens
-    │   ├── OooTopBar.kt
-    │   ├── SignalBars.kt
-    │   ├── SectionCard.kt
-    │   ├── SettingsRow.kt
-    │   └── RadioTitleIcon.kt
-    │
-    └── screens/
-        ├── radio/                 Screen 01 — Radio Main
-        │   ├── RadioUiState.kt
-        │   ├── RadioMainViewModel.kt
-        │   ├── RadioMainScreen.kt
-        │   └── components/
-        │       ├── LcdDisplay.kt
-        │       ├── PttButton.kt
-        │       ├── ChannelSelector.kt
-        │       ├── RadioControlButton.kt
-        │       └── RadioStatusRow.kt
-        │
-        ├── map/                   Screen 02 — Squad Map
-        │   ├── SquadMapUiState.kt
-        │   ├── SquadMapViewModel.kt
-        │   ├── SquadMapScreen.kt
-        │   └── components/
-        │       └── MapCanvas.kt
-        │
-        ├── peers/                 Screen 03 — Peers
-        │   ├── PeersUiState.kt
-        │   ├── PeersViewModel.kt
-        │   ├── PeersScreen.kt
-        │   └── components/
-        │       └── PeerListItem.kt
-        │
-        ├── settings/              Screen 04 — Settings
-        │   ├── SettingsUiState.kt
-        │   ├── SettingsViewModel.kt
-        │   └── SettingsScreen.kt
-        │
-        ├── sessionlog/            Screen 05 — Session Log
-        │   ├── SessionLogUiState.kt
-        │   ├── SessionLogViewModel.kt
-        │   └── SessionLogScreen.kt
-        │
-        ├── diagnostics/           Screen 06 — Diagnostics
-        │   ├── DiagnosticsUiState.kt
-        │   ├── DiagnosticsViewModel.kt
-        │   ├── DiagnosticsScreen.kt
-        │   └── components/
-        │       ├── LatencyChart.kt
-        │       └── MetricChip.kt
-        │
-        ├── emergency/             Screen 07 — Emergency Alert
-        │   ├── EmergencyAlertUiState.kt
-        │   ├── EmergencyAlertViewModel.kt
-        │   ├── EmergencyAlertScreen.kt
-        │   └── components/
-        │       └── CountdownRing.kt
-        │
-        └── mission/               Screen 08 — Mission Profiles
-            ├── MissionProfilesUiState.kt
-            ├── MissionProfilesViewModel.kt
-            ├── MissionProfilesScreen.kt
-            └── components/
-                └── ProfileCard.kt
-```
+A phone may pass a packet on up to its hop limit (TTL). The sender and packet ID stay the same, so copies are recognised.
 
----
+## Packet types
 
-## Navigation flow
-
-```
-Android launcher
-  → MainActivity
-    → OverAndOutTheme
-      → AppScaffold
-          Bottom nav bar: Radio | Map | Peers | Settings
-          └─ OverAndOutNavHost
-               ├── radio          → RadioMainScreen
-               │     └── (top bar) → session-log   → SessionLogScreen
-               ├── map            → SquadMapScreen
-               │     └── (action) → diagnostics     → DiagnosticsScreen
-               ├── peers          → PeersScreen
-               └── settings       → SettingsScreen
-                     └── (action) → mission-profiles → MissionProfilesScreen
-                                  → emergency-alert  → EmergencyAlertScreen
-```
-
-Secondary screens (Session Log, Diagnostics, Mission Profiles, Emergency Alert) navigate without the bottom bar.
-
----
-
-## State management pattern
-
-Every screen follows a strict three-layer model:
-
-| Layer | Responsibility |
+| Type | Purpose |
 |---|---|
-| `*UiState.kt` | Immutable `data class`; sealed enums for variants (e.g. `SquelchLevel`, `LogFilter`) |
-| `*ViewModel.kt` | Holds `MutableStateFlow<UiState>`; exposes `StateFlow<UiState>`; mutates via `update {}` |
-| `*Screen.kt` | Collects `uiState.collectAsState()`; calls ViewModel functions; no business logic |
+| `START`, `AUDIO`, `END` | One transmission |
+| `PING`, `PONG` | Presence (callsign and optional location) and round-trip time |
+| `CALL` | Call tone on one channel |
+| `EMERGENCY` | Alert on or off; heard on every channel |
+| `RELAY`, `ACK` | Reserved, not used |
 
-Shared sub-composables accept only plain data parameters (not ViewModels), keeping them reusable and testable in isolation.
+Channels 1–11 are open. Channels 16–255 on the wire are locked rooms, derived from the room code.
 
----
+LoRa is too slow for voice, so it carries only the small control packets.
 
-## Build configuration
+## Screens
 
-| Property | Value |
-|---|---|
-| `compileSdk` | 36 |
-| `minSdk` | 26 |
-| `targetSdk` | 36 |
-| Java source/target | 17 |
-| Kotlin JVM target | 17 |
-| Gradle | 9.5.0 |
-| AGP | 8.13.x |
-| JDK (host) | 25 |
-| Compose BOM | 2025.10.00 |
+Each screen has a `*Screen.kt` (UI only), a `*ViewModel.kt` and an immutable `*UiState.kt`.
 
-Version catalog: `gradle/libs.versions.toml`
+- Bottom bar: Radio, Map, Peers, Settings.
+- From the menu: Session Log, Diagnostics, Mission Profiles, Emergency Alert.
 
----
+ViewModels belong to the activity, not to a navigation entry, so the service is attached to the same instances the screens use. `OverAndOutNavHost` passes that owner explicitly; without it, screens would show a second, disconnected ViewModel.
 
-## Planned next-phase additions
+## Testing
 
-```
-:app
-└── data/
-    ├── repository/            Repository interfaces consumed by ViewModels
-    ├── room/                  Room database, DAOs, entities (Session Log, Peers)
-    ├── datastore/             DataStore-backed settings and mission profile persistence
-    ├── transport/
-    │   ├── wifi/              WifiP2pManager peer discovery + UDP voice packets
-    │   └── bluetooth/         BLE advertising + GATT fallback
-    └── audio/                 AudioRecord/AudioTrack PTT pipeline + background service
-```
+- `:core` tests cover the receiver, jitter buffer, encryption, peers and packets.
+- `AppTest` runs the real activity, service and storage under Robolectric. Only the network and audio hardware are simulated (`FakeAir.kt`).
+- `UdpMeshLoopbackTest` uses real sockets on the build machine.
 
-Keep all Android-dependent code in `:app`.  
-Pure domain logic (packet encoding, channel state machine, session model) will migrate to `:core` once the transport interfaces are stable.
+Not covered by automated tests: real microphones and speakers, Wi-Fi Direct, Wi-Fi Aware and LoRa hardware.
